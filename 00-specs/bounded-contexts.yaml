@@ -1,0 +1,324 @@
+# ProtectYou Insurance — Bounded Contexts & Squad Ownership
+# Single Source of Truth (SSOT) for service boundaries, owned data, aggregates,
+# domain events, P&C ledger semantics (INDEMNITY/ALAE), and 4-squad alignment.
+
+team_topology:
+  total_engineers: 60
+  model: "Spotify Agile Model (4 Stream-Aligned Squads + Cross-Squad Architecture/Platform Guild)"
+  release_cadence: "Fortnightly (2-week sprint cycles with independent service deployability)"
+  granularity_rationale: >
+    60 engineers across 4 squads (~15 engineers/squad) cannot sustainably operate 15+ fine-grained
+    nano-services without excessive cognitive load, distributed-monolith coupling, and CI/CD drag.
+    Architecture locks 5 domain bounded contexts mapped cleanly to 4 squads (each squad owns 1-2
+    cohesive deployable services + explicit Anti-Corruption Layers), keeping deployment unit count
+    proportional to squad capacity (8-10 deployable units max including transitional ACLs).
+  squads:
+    - id: "squad-1"
+      name: "Intake, Policy & Documents Squad"
+      headcount: 15
+      owned_contexts: ["claims-intake"]
+      mission: "High-availability FNOL capture (NFR-01/NFR-02), bitemporal Date-of-Loss coverage checks via PolicyMaster ACL, document ingestion, and transitional ClaimsCore strangler routing."
+    - id: "squad-2"
+      name: "Adjudication & Workflow Squad"
+      headcount: 15
+      owned_contexts: ["claims-adjudication"]
+      mission: "Authoritative claim lifecycle state machine, 80/15/5 STP vs adjuster workbench orchestration, CQRS read projections (NFR-03), and immutable event-sourced audit trail (NFR-07)."
+    - id: "squad-3"
+      name: "Financial Ledger & Recoveries Squad"
+      headcount: 15
+      owned_contexts: ["claims-ledger"]
+      mission: "Double-entry P&C claims financial ledger (INDEMNITY, ALAE, DEDUCTIBLE, SALVAGE_RECOVERY, SUBROGATION_RECOVERY), reserve governance, idempotent payouts, and SOX ITGC reconciliation."
+    - id: "squad-4"
+      name: "Fraud Intelligence & Partner Ecosystem Squad"
+      headcount: 15
+      owned_contexts: ["fraud-intelligence", "partner-ecosystem"]
+      mission: "Pod A (~8 eng): <=300ms real-time fraud scoring (NFR-06), feature store & analytical data products. Pod B (~7 eng): API-first Partner Network ACL (repairers, legal, regulators)."
+
+acord_semantic_alignment:
+  strategy: >
+    Use ACORD P&C canonical entity semantics inside Anti-Corruption Layers (ACLs) and event
+    contracts without leaking verbose raw ACORD XML schemas into internal microservice DB tables.
+  canonical_entities:
+    - "Policy (PolicyMaster source -> PolicySnapshot bitemporal projection)"
+    - "Coverage (per-line Motor/Property limits, perils, deductibles active on Date of Loss)"
+    - "LossEvent (incident date/time, catastrophe CAT code, geo-location, loss cause)"
+    - "Claim (claim lifecycle root, jurisdiction/market_id, adjuster assignment, STP tier)"
+    - "Party (tokenized subject_id for policyholder, claimant, third party, witness, repairer, counsel)"
+    - "Vehicle / Property (insured risk object)"
+    - "DamageEstimate (repairer/assessor itemized estimate)"
+    - "Payment / LedgerEntry (INDEMNITY, ALAE, DEDUCTIBLE, SALVAGE_RECOVERY, SUBROGATION_RECOVERY)"
+
+bounded_contexts:
+  - id: "claims-intake"
+    name: "Claims Intake, Policy Bridge & Documents Context"
+    squad_owner: "squad-1"
+    lifecycle_stage: "FNOL Capture, Bitemporal Coverage Verification & Triage"
+    deployment_units:
+      - name: "fnol-intake-service"
+        role: "External REST API for FNOL submission/supplementation (24-72h staggered data arrival), PII ingress tokenization, complexity triage."
+      - name: "policymaster-acl-service"
+        role: "Long-lived Anti-Corruption Layer (Facade + Translator + Adapter) bridging PolicyMaster COBOL CDC/nightly ETL into Azure bitemporal PolicySnapshot store; handles same-day-inception fallback (POLICY_NOT_FOUND_IN_SNAPSHOT) with strict circuit breaker."
+      - name: "document-service"
+        role: "Document ingestion API + Azure Blob WORM storage + transitional Legacy DMS ACL."
+      - name: "claimscore-strangler-acl"
+        role: "Transitional (18-month sunset) bidirectional coexistence bridge to legacy ClaimsCore with origin_system/correlation_id echo suppression and SOX control-total tracking."
+    owned_data:
+      primary_store: "Azure Database for PostgreSQL Flexible Server (claims_intake schema)"
+      object_store: "Azure Blob Storage (Cool/Archive WORM immutability for claim evidence & documents)"
+      tables_or_collections:
+        - "fnol_submissions (partitioned by market_id, submitted_month)"
+        - "policy_snapshots (bitemporal effective_from/effective_to for Date-of-Loss queries)"
+        - "document_metadata (pointer + SHA-256 checksum + legal_hold_flag)"
+        - "outbox_events (Transactional Outbox)"
+        - "idempotency_keys (24-72h TTL deduplication)"
+    aggregates:
+      - name: "FNOLSubmission"
+        root_id: "fnol_id"
+        invariants:
+          - "Must validate idempotency_key before persistence to absorb mobile/partner retries."
+          - "Accepts incomplete staggered attributes (24-72h) without blocking initial FNOL acknowledgment."
+          - "Stores tokenized subject_id; zero plaintext PII in event headers or logs."
+      - name: "PolicySnapshot"
+        root_id: "policy_snapshot_id"
+        invariants:
+          - "Coverage verification MUST match policy terms active at exact LossEvent.date_of_loss, never current system date."
+          - "Emits POLICY_NOT_FOUND_IN_SNAPSHOT circuit-broken fallback only when snapshot freshness lag could mask same-day inception."
+      - name: "ClaimDocument"
+        root_id: "document_id"
+        invariants:
+          - "Immutable SHA-256 digest recorded at upload; Blob WORM retention respects 10-year mandate (NFR-07)."
+    published_domain_events:
+      - "FNOLSubmitted"
+      - "FNOLSupplemented"
+      - "CoverageVerified"
+      - "CoverageVerificationFailed"
+      - "DocumentAttached"
+      - "TriageClassified"
+      - "PolicyMasterSnapshotSynced"
+    consumed_domain_events:
+      - "FraudScored"
+      - "ClaimOpened"
+      - "ClaimClosed"
+      - "SubjectErasureRequested"
+    nfr_responsibilities: ["NFR-01", "NFR-02", "NFR-03", "NFR-04", "NFR-07", "NFR-08"]
+    primary_personas: ["PER-01-Claimant", "PER-02-Intake-Agent", "PER-05-Repairer-Surveyor"]
+    primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-02-CAT-Storm-Intake", "JRN-06-GDPR-Erasure-Retention"]
+
+  - id: "claims-adjudication"
+    name: "Claims Adjudication & Audit Lifecycle Context"
+    squad_owner: "squad-2"
+    lifecycle_stage: "Claim Opening, Investigation, Liability/Damage Assessment, STP vs Adjuster Workbench, Closure & Reopening"
+    deployment_units:
+      - name: "claims-adjudication-command-service"
+        role: "Write-side claim lifecycle state machine, saga/process orchestration, 80/15/5 STP routing, and human-attribution enforcement for coverage denials & manual overrides."
+      - name: "claims-query-projection-service"
+        role: "CQRS read-side projection optimized for <= 200ms P95 GET /v1/claims/* responses (NFR-03) and adjuster workbench dashboards."
+    owned_data:
+      primary_store: "Azure Database for PostgreSQL Flexible Server (claims_adjudication schema — append-only event stream + CQRS read views)"
+      cache_store: "Azure Cache for Redis Enterprise (hot claim summaries & session/DEK cache)"
+      tables_or_collections:
+        - "claim_event_stream (append-only event-sourced audit log; hash-chained per claim_id)"
+        - "claim_read_view (CQRS denormalized projection partitioned by market_id)"
+        - "adjuster_task_queue (manual review & escalation items)"
+        - "outbox_events"
+    aggregates:
+      - name: "Claim"
+        root_id: "claim_id"
+        invariants:
+          - "State transitions follow strict P&C lifecycle: FNOL -> Opened -> Assessment -> [STP_Approved | Adjuster_Review] -> Settled -> Closed -> (optional Reopened for tail litigation)."
+          - "80/15/5 Rule: Straightforward claims (low severity, low fraud score, clear coverage) may trigger StraightThroughApproved; CoverageDenied and high-value overrides MUST carry an authenticated licensed adjuster actor_id (never system-attributed)."
+          - "Every state transition appends an immutable AuditEvent linked to correlation_id and actor_id (NFR-07)."
+      - name: "DamageAssessment"
+        root_id: "assessment_id"
+        invariants:
+          - "Reconciles repairer/assessor estimates against verified PolicySnapshot coverage limits and deductibles."
+    published_domain_events:
+      - "ClaimOpened"
+      - "ClaimAssignedToAdjuster"
+      - "StraightThroughApproved"
+      - "CoverageDenied"
+      - "AssessmentCompleted"
+      - "ClaimSettled"
+      - "ClaimClosed"
+      - "ClaimReopened"
+    consumed_domain_events:
+      - "FNOLSubmitted"
+      - "CoverageVerified"
+      - "FraudScored"
+      - "RepairEstimateReceived"
+      - "LegalNoticeReceived"
+      - "ReserveSet"
+      - "PaymentIssued"
+    nfr_responsibilities: ["NFR-01", "NFR-03", "NFR-04", "NFR-07", "NFR-08"]
+    primary_personas: ["PER-01-Claimant", "PER-03-Claims-Adjuster", "PER-04-SIU-Investigator", "PER-06-Legal-Recovery-Partner"]
+    primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-03-Adjuster-Adjudication", "JRN-04-Fraud-Escalation-SIU", "JRN-05-Litigation-Recovery", "JRN-06-GDPR-Erasure-Retention"]
+
+  - id: "claims-ledger"
+    name: "Claims Financial Ledger, Reserves & Recoveries Context"
+    squad_owner: "squad-3"
+    lifecycle_stage: "Reserve Management, Indemnity & LAE Accounting, Disbursement, Salvage & Subrogation Recoveries, SOX Reconciliation"
+    deployment_units:
+      - name: "claims-ledger-service"
+        role: "Append-only financial ledger for reserves, INDEMNITY, ALAE, ULAE tagging, DEDUCTIBLE, SALVAGE_RECOVERY, SUBROGATION_RECOVERY, and SOX control-total jobs."
+      - name: "claims-payment-disbursement-service"
+        role: "Idempotent payment execution adapter to banking/payment rails and repairer/legal settlement payouts with maker-checker enforcement."
+    owned_data:
+      primary_store: "Azure Database for PostgreSQL Flexible Server (claims_ledger schema — strict ACID, serializable/repeatable-read financial isolation)"
+      tables_or_collections:
+        - "ledger_entries (append-only double-entry journal; zero UPDATE/DELETE privileges)"
+        - "reserve_positions (current open INDEMNITY & ALAE reserves per claim_id)"
+        - "payment_instructions (idempotent payout state + bank token reference)"
+        - "recovery_cases (salvage & subrogation receivables)"
+        - "sox_reconciliation_batches (daily control totals vs ClaimsCore & General Ledger)"
+        - "outbox_events"
+    ledger_transaction_types:
+      - code: "RESERVE_SET"
+        description: "Initial case reserve split into INDEMNITY_RESERVE and ALAE_RESERVE."
+      - code: "RESERVE_ADJUSTED"
+        description: "Upward/downward reserve revision (human-attributed above STP authority limit)."
+      - code: "INDEMNITY"
+        description: "Direct claim payout for insured property/motor repair, total loss, or third-party bodily injury/property damage."
+      - code: "ALAE"
+        description: "Allocated Loss Adjustment Expense traceable to a specific claim (outside legal counsel, independent field surveyor, medical expert)."
+      - code: "ULAE_ALLOCATION"
+        description: "Unallocated Loss Adjustment Expense tag for overhead cost attribution (salaried adjusters, shared ops — tracked separately from claim-level cash payouts)."
+      - code: "DEDUCTIBLE"
+        description: "Policyholder excess/deductible netted from gross claim settlement."
+      - code: "SALVAGE_RECOVERY"
+        description: "Inbound cash recovery from disposal of damaged/total-loss vehicle or property."
+      - code: "SUBROGATION_RECOVERY"
+        description: "Inbound cash recovery pursued from liable third party or third-party insurer."
+      - code: "PAYMENT_VOIDED"
+        description: "Reversal entry compensating a cancelled or returned disbursement (never deletes original row)."
+    aggregates:
+      - name: "ClaimLedger"
+        root_id: "ledger_id"
+        invariants:
+          - "Immutable append-only ledger: corrections use compensating entries (PAYMENT_VOIDED), never row mutation."
+          - "Strict separation of INDEMNITY vs ALAE vs ULAE_ALLOCATION across all reserves and payments."
+          - "Non-PII financial ledger entries persist for 10 years (NFR-07) independently of GDPR subject PII erasure (subject_id crypto-shredded)."
+          - "Reserve approvals and payouts above STP cap require human adjuster/supervisor authority (SOX SoD)."
+      - name: "PaymentInstruction"
+        root_id: "payment_id"
+        invariants:
+          - "Enforces unique idempotency_key per payment milestone to prevent duplicate payouts on event replay."
+      - name: "RecoveryCase"
+        root_id: "recovery_id"
+        invariants:
+          - "Can execute post-ClaimClosed and trigger ClaimReopened if net recovery alters reserve/loss ratios."
+    published_domain_events:
+      - "ReserveSet"
+      - "ReserveAdjusted"
+      - "PaymentAuthorized"
+      - "PaymentIssued"
+      - "PaymentFailed"
+      - "RecoveryPosted"
+      - "LedgerReconciled"
+    consumed_domain_events:
+      - "ClaimOpened"
+      - "StraightThroughApproved"
+      - "ClaimSettled"
+      - "ClaimReopened"
+      - "PartnerInvoiceApproved"
+    nfr_responsibilities: ["NFR-04", "NFR-05", "NFR-07", "NFR-08"]
+    primary_personas: ["PER-03-Claims-Adjuster", "PER-05-Repairer-Surveyor", "PER-06-Legal-Recovery-Partner", "PER-07-Finance-Compliance-Regulator"]
+    primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-02-CAT-Storm-Intake", "JRN-03-Adjuster-Adjudication", "JRN-05-Litigation-Recovery", "JRN-06-GDPR-Erasure-Retention"]
+
+  - id: "fraud-intelligence"
+    name: "Real-Time Fraud Intelligence & Analytical Data Products Context"
+    squad_owner: "squad-4"
+    lifecycle_stage: "Real-Time Fraud Scoring (<= 300ms), Streaming Feature Hydration, Async Ring Detection, Domain Data Products"
+    deployment_units:
+      - name: "fraud-scoring-service"
+        role: "Low-latency synchronous gRPC/REST inference service (ONNX runtime + rules overlay) meeting NFR-06 <= 300ms."
+      - name: "fraud-feature-stream-processor"
+        role: "Kafka/Flink or AKS streaming consumer updating Redis online feature store & triggering async network/ring re-scoring."
+    owned_data:
+      online_feature_store: "Azure Cache for Redis Enterprise (entity velocity, claimant/repairer graph counters)"
+      analytical_store: "Azure Data Lake Storage Gen2 + Microsoft Fabric / Databricks Delta Lake (Medallion Bronze/Silver/Gold data products)"
+      lineage_catalog: "Microsoft Purview (OpenLineage integration)"
+    aggregates:
+      - name: "FraudEvaluation"
+        root_id: "evaluation_id"
+        invariants:
+          - "Online inference + feature lookup MUST complete within 280ms circuit-breaker budget (NFR-06 <= 300ms SLA)."
+          - "Returns deterministic score (0-1000), risk tier (LOW/MEDIUM/HIGH), and explainable reason codes (SIU referral never auto-denies coverage)."
+          - "Degrades gracefully to FRAUD_SCORE_PENDING_ASYNC without dropping FNOL intake under CAT spikes (NFR-02)."
+    published_domain_events:
+      - "FraudScored"
+      - "FraudHighRiskFlagged"
+      - "FraudRingAlertRaised"
+    consumed_domain_events:
+      - "FNOLSubmitted"
+      - "ClaimOpened"
+      - "RepairEstimateReceived"
+      - "PaymentIssued"
+      - "SubjectErasureRequested"
+    nfr_responsibilities: ["NFR-02", "NFR-06", "NFR-07", "NFR-08"]
+    primary_personas: ["PER-04-SIU-Investigator", "PER-03-Claims-Adjuster", "PER-07-Finance-Compliance-Regulator"]
+    primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-04-Fraud-Escalation-SIU"]
+
+  - id: "partner-ecosystem"
+    name: "Partner Network Gateway & ACL Context"
+    squad_owner: "squad-4"
+    lifecycle_stage: "Repairer Assignments, Damage Estimates, Legal Counsel Instructions, Regulatory Reporting & Legacy SFTP Bridge"
+    deployment_units:
+      - name: "partner-gateway-acl-service"
+        role: "API-first partner ingress/egress ACL (repairers, legal firms, regulators across 6 markets) + SFTP-to-Kafka transitional adapter + circuit breakers/SLAs."
+    owned_data:
+      primary_store: "Azure Database for PostgreSQL Flexible Server (partner_ecosystem schema)"
+      tables_or_collections:
+        - "partner_directory (accredited repairers, legal panels, regulatory endpoints per market)"
+        - "partner_dispatches (assignment SLAs, retry state, circuit-breaker metrics)"
+        - "inbound_sftp_quarantine (schema validation & DLQ tracking for legacy feeds)"
+    aggregates:
+      - name: "PartnerDispatch"
+        root_id: "dispatch_id"
+        invariants:
+          - "Normalizes heterogeneous partner REST/Webhook/SFTP-CSV/XML payloads into canonical ACORD-aligned events."
+          - "Enforces partner-scoped OAuth2 client credentials / mTLS and market-level data minimization (zero cross-market PII leakage)."
+          - "Routes repairer invoices to INDEMNITY and external legal counsel invoices to ALAE via claims-ledger."
+    published_domain_events:
+      - "RepairerAssigned"
+      - "RepairEstimateReceived"
+      - "PartnerInvoiceApproved"
+      - "LegalNoticeReceived"
+      - "RegulatoryReportSubmitted"
+    consumed_domain_events:
+      - "ClaimOpened"
+      - "StraightThroughApproved"
+      - "PaymentIssued"
+      - "ClaimClosed"
+    nfr_responsibilities: ["NFR-01", "NFR-02", "NFR-05", "NFR-08"]
+    primary_personas: ["PER-05-Repairer-Surveyor", "PER-06-Legal-Recovery-Partner", "PER-07-Finance-Compliance-Regulator", "PER-03-Claims-Adjuster"]
+    primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-02-CAT-Storm-Intake", "JRN-03-Adjuster-Adjudication", "JRN-05-Litigation-Recovery"]
+
+cross_cutting_platform_capabilities:
+  owner_model: "Shared Platform & Security Guild across the 4 squads (Azure Landing Zone + Managed Services)"
+  components:
+    - name: "Azure API Management (APIM)"
+      role: "North-south ingress, OAuth2/OIDC JWT validation, rate limiting, API versioning & deprecation headers, NFR-03 P95 telemetry."
+    - name: "Event Backbone (Apache Kafka / Confluent Cloud on Azure or Azure Event Hubs for Kafka — locked in ADR-001)"
+      role: "Partitioned async backbone, Schema Registry (BACKWARD_TRANSITIVE), DLQs."
+    - name: "Microsoft Entra ID + Azure Key Vault (Managed HSM)"
+      role: "Workload identities, RBAC/SoD, CMK & per-subject DEK envelope encryption (NFR-05, NFR-08)."
+    - name: "AKS Service Mesh + Microsoft Sentinel"
+      role: "Strict east-west mTLS, NSG/Private Endpoint microsegmentation, SIEM KQL detection rules."
+
+anti_corruption_layers_summary:
+  - acl: "PolicyMaster ACL"
+    owner_context: "claims-intake (Squad 1)"
+    lifespan: "Long-lived (until PolicyMaster mainframe is modernized in a separate programme)"
+    pattern: "Event-driven hybrid ACL (CDC/ETL -> Kafka -> bitemporal PolicySnapshot + circuit-broken fallback)"
+  - acl: "ClaimsCore Strangler-Fig ACL"
+    owner_context: "claims-intake (Squad 1)"
+    lifespan: "Transitional (18-month migration window; decommissioned on full cutover)"
+    pattern: "Bidirectional coexistence bridge with origin_system/correlation_id echo suppression"
+  - acl: "Partner Network ACL"
+    owner_context: "partner-ecosystem (Squad 4)"
+    lifespan: "Permanent external boundary"
+    pattern: "Facade + Translator converting REST/Webhook + legacy SFTP CSV/XML into canonical ACORD events"
+  - acl: "Legacy DMS ACL"
+    owner_context: "claims-intake (Squad 1)"
+    lifespan: "Transitional (until historical claim documents migrate or expire under 10-yr retention)"
+    pattern: "Read-through legacy adapter for pre-migration docs; all new docs route directly to Azure Blob WORM"

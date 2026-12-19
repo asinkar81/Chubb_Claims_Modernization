@@ -1,0 +1,232 @@
+# ProtectYou Insurance — Binding Non-Functional Requirements Matrix
+# Single Source of Truth (SSOT) for NFR-01 through NFR-08
+# Baseline locked in Phase 0 prior to ADR-001..ADR-008 drafting.
+
+metadata:
+  initiative: "ProtectYou Insurance — Claims Modernisation Initiative"
+  issuing_entity: "Chubb Engineering Center of Innovation (CECI)"
+  baseline_facts:
+    annual_claims_volume: 850000
+    average_daily_claims: 2329 # 850,000 / 365
+    lines_of_business: ["Motor", "Property"]
+    regional_markets: 6
+    engineering_headcount: 60
+    squad_count: 4
+    release_cadence: "Fortnightly (Spotify agile model)"
+    migration_horizon_months: 18
+    cloud_provider_mandate: "Microsoft Azure"
+    architecture_style_mandate: "Microservices (event-driven + API-first)"
+
+nfrs:
+  - id: "NFR-01"
+    category: "Availability"
+    requirement: "99.9% availability for the claims submission API"
+    notes: "Excludes planned maintenance windows"
+    target_metric:
+      availability_slo: "99.9%"
+      allowed_unplanned_downtime_per_month: "43.8 minutes"
+      allowed_unplanned_downtime_per_year: "8.76 hours"
+    measurement_point: "Azure API Management (APIM) ingress synthetic probe & HTTP 5xx/timeout SLI"
+    primary_owner_context: "claims-intake"
+    supporting_contexts:
+      - "claims-adjudication"
+      - "partner-ecosystem"
+    architectural_mechanisms:
+      - "Multi-Availability Zone (3 AZs) AKS deployment for claims-intake API pods with Horizontal Pod Autoscaler (HPA)"
+      - "Decoupled async intake persistence + Transactional Outbox to Kafka/Event Hubs so downstream slowdowns or PolicyMaster batch windows never block FNOL acceptance"
+      - "Circuit breakers & cached bitemporal PolicySnapshot read model isolating intake from PolicyMaster mainframe outages"
+      - "Blue-green / rolling zero-downtime deployments for fortnightly release cycle"
+    target_adrs: ["ADR-001", "ADR-003", "ADR-007", "ADR-008"]
+    primary_deliverables: ["D1", "D2", "D4"]
+    verification_method: "Synthetic multi-probe availability SLI monitoring + Chaos Engineering AZ failure & downstream dependency blackout drills"
+
+  - id: "NFR-02"
+    category: "Throughput"
+    requirement: "Process 500 concurrent claim submissions without degradation"
+    notes: "Peak load modelled on storm (CAT) events"
+    target_metric:
+      concurrent_submissions: 500
+      sustained_cat_burst_assumption: "[ASSUMPTION: 500 concurrent in-flight HTTP POST /claims/fnol requests (~500-1,000 req/s burst depending on 0.5-1.0s p95 write latency) sustained over multi-hour CAT storm window without HTTP 5xx > 0.1% or queue consumer lag breach]"
+      degradation_threshold: "Zero dropped submissions; intake write P95 <= 500ms; async downstream processing backpressure absorbed in event backbone"
+    measurement_point: "APIM gateway concurrency & latency metrics + Kafka consumer group lag"
+    primary_owner_context: "claims-intake"
+    supporting_contexts:
+      - "claims-adjudication"
+      - "fraud-intelligence"
+      - "partner-ecosystem"
+    architectural_mechanisms:
+      - "Event-driven buffering via Kafka partitions keyed by claim_id/market_id to absorb CAT spikes without overloading operational DBs or PolicyMaster"
+      - "PostgreSQL connection pooling (PgBouncer) + hash/range partitioning on high-volume intake/claims tables"
+      - "AKS HPA + Azure Spot/burst node pools for non-latency-sensitive async enrichment & batch workers"
+      - "APIM rate-limiting policies differentiating human/digital channels vs bulk partner feeds"
+    target_adrs: ["ADR-001", "ADR-003", "ADR-004", "ADR-008"]
+    primary_deliverables: ["D1", "D2", "D4", "D5"]
+    verification_method: "k6 / Azure Load Testing CAT-storm simulation (500 concurrent virtual users sustained for 30+ mins) in pre-prod CI/CD gate"
+
+  - id: "NFR-03"
+    category: "Latency"
+    requirement: "API response time <= 200ms at P95 for read operations"
+    notes: "Measured at API gateway"
+    target_metric:
+      p95_latency_ms: 200
+      budget_allocation_ms:
+        apim_tls_and_auth: 25
+        service_mesh_mtls_hop: 15
+        read_service_compute: 40
+        cqrs_read_store_or_redis_lookup: 80
+        network_headroom: 40
+    measurement_point: "Azure API Management (APIM) P95 request duration for GET /v1/claims/* and GET /v1/policies/snapshots/*"
+    primary_owner_context: "claims-adjudication"
+    supporting_contexts:
+      - "claims-intake"
+      - "claims-ledger"
+      - "partner-ecosystem"
+    architectural_mechanisms:
+      - "CQRS materialized read projections in PostgreSQL / Redis cache avoiding multi-service scatter-gather joins on read paths"
+      - "Azure-local bitemporal PolicySnapshot projection eliminating synchronous mainframe ExpressRoute hops on claims read/validation"
+      - "Selective field-level decryption scoped only to authorized claims fields on detail views (minimizing Key Vault round-trips via bounded TTL DEK cache)"
+    target_adrs: ["ADR-002", "ADR-003", "ADR-004"]
+    primary_deliverables: ["D1", "D2", "D5"]
+    verification_method: "APIM OpenTelemetry latency histogram SLI + CI/CD fitness-function latency gate under realistic read/write concurrency"
+
+  - id: "NFR-04"
+    category: "DR"
+    requirement: "RTO <= 4 hours; RPO <= 1 hour for the claims submission service"
+    notes: "Single-region failover target"
+    target_metric:
+      rto_max_hours: 4
+      rpo_max_hours: 1
+      dr_topology_note: "[ASSUMPTION: Primary deployment spans 3 Availability Zones within primary Azure region (RPO ~0, RTO < 5 min for zonal failure), plus active-passive warm-standby or infrastructure-rehydrate failover to Azure paired region meeting RTO <= 4h and RPO <= 1h for regional outage while respecting single-region failover mandate and data residency across 6 markets]"
+    measurement_point: "Regional/zonal DR drill wall-clock restoration time and last committed transaction/event offset delta"
+    primary_owner_context: "claims-intake"
+    supporting_contexts:
+      - "claims-adjudication"
+      - "claims-ledger"
+      - "fraud-intelligence"
+      - "partner-ecosystem"
+    architectural_mechanisms:
+      - "Zone-redundant AKS + Azure Database for PostgreSQL Flexible Server (zone-redundant HA) + geo-redundant backups/read-replica or asynchronous replication within RPO <= 1h"
+      - "Kafka / Event Hubs geo-metadata & schema registry replication + deterministic topic offset recovery"
+      - "GitOps Terraform/Bicep automated environment promotion + DNS/Front Door cutover runbooks"
+      - "Annual/semi-annual Chaos Engineering & DORA-aligned DR failover exercises"
+    target_adrs: ["ADR-004", "ADR-008"]
+    primary_deliverables: ["D4", "D5"]
+    verification_method: "Automated quarterly/annual GameDay chaos failover test measuring time-to-healthy-API (<= 4h) and transaction/event loss (<= 1h)"
+
+  - id: "NFR-05"
+    category: "Security"
+    requirement: "Zero-trust security model; all service-to-service calls authenticated and authorised"
+    notes: "No implicit network trust"
+    target_metric:
+      unauthenticated_internal_traffic: "0%"
+      mtls_coverage: "100% of east-west pod/service calls"
+      token_validation: "100% OAuth2/OIDC JWT + workload identity verification at ingress and service boundaries"
+    measurement_point: "Service mesh mTLS strict enforcement telemetry, NSG flow logs, and Entra ID / APIM authorization audit logs"
+    primary_owner_context: "cross-cutting-platform"
+    supporting_contexts:
+      - "claims-intake"
+      - "claims-adjudication"
+      - "claims-ledger"
+      - "fraud-intelligence"
+      - "partner-ecosystem"
+    architectural_mechanisms:
+      - "Hub-Spoke Azure VNet microsegmentation with NSGs, Azure Firewall, and Private Endpoints for all PaaS stores (zero public endpoints)"
+      - "Service mesh (Istio / Linkerd / AKS Istio add-on) enforcing STRICT mTLS with short-lived SPIFFE/workload certificates"
+      - "Microsoft Entra ID Workload Identity + OAuth2/OIDC scoped claims & fine-grained RBAC/ABAC (internal adjusters, services, partner APIs)"
+      - "Kafka SASL/OAUTHBEARER + ACLs per topic and consumer group"
+    target_adrs: ["ADR-001", "ADR-002", "ADR-008"]
+    primary_deliverables: ["D2", "D3", "D4"]
+    verification_method: "OPA/Azure Policy compliance checks + automated penetration/policy tests verifying strict mTLS rejection of plaintext/unsigned requests"
+
+  - id: "NFR-06"
+    category: "Latency"
+    requirement: "Fraud scoring response <= 300ms for real-time claim adjudication path"
+    notes: "ML model inference included"
+    target_metric:
+      p95_or_sla_max_ms: 300
+      budget_allocation_ms:
+        caller_to_fraud_gateway_network: 25
+        online_feature_hydration_redis: 55
+        ml_model_inference_onnx_or_endpoint: 120
+        rule_override_and_reason_codes: 40
+        serialization_and_headroom: 60
+      fallback_behavior: "Timeout circuit breaker at 280ms; claim continues with FRAUD_SCORE_PENDING_ASYNC + elevated manual review flag (never blocks FNOL acceptance)"
+    measurement_point: "claims-adjudication -> fraud-intelligence synchronous gRPC/REST call duration histogram"
+    primary_owner_context: "fraud-intelligence"
+    supporting_contexts:
+      - "claims-intake"
+      - "claims-adjudication"
+    architectural_mechanisms:
+      - "Pre-computed streaming velocity & entity-link features served from low-latency Redis Enterprise / online feature store"
+      - "In-cluster ONNX Runtime / co-located AKS inference pods (avoiding cold-start serverless latency or cross-region model API hops)"
+      - "Circuit breaker + deterministic fallback rule set ensuring intake/adjudication resilience if scoring exceeds 280ms"
+      - "Dual-path pipeline: real-time online scoring (<300ms) + async deep-graph/network-ring re-scoring via Kafka"
+    target_adrs: ["ADR-001", "ADR-006"]
+    primary_deliverables: ["D1", "D2", "D5"]
+    verification_method: "Dedicated fraud scoring latency benchmark under 500 concurrent FNOL burst + model inference profiling in CI"
+
+  - id: "NFR-07"
+    category: "Compliance"
+    requirement: "Claims data retained for 10 years; audit log immutable"
+    notes: "Regulatory requirement across all markets"
+    target_metric:
+      retention_years: 10
+      audit_log_immutability: "Append-only WORM enforcement; cryptographic tamper-evidence (hash chaining / immutable storage lock)"
+      regulatory_alignment: "6 regional insurance retention mandates + SOX ITGCs (financial ledger & change traceability) + GDPR right-to-erasure reconciliation"
+    measurement_point: "Azure Storage immutable WORM policy audit, append-only ledger/event-store integrity checks, and Purview retention tags"
+    primary_owner_context: "claims-adjudication"
+    supporting_contexts:
+      - "claims-ledger"
+      - "claims-intake"
+      - "fraud-intelligence"
+    architectural_mechanisms:
+      - "Event-sourced / append-only audit stream (`AuditEventStream`) and append-only `ClaimLedger` (`INDEMNITY`/`ALAE` transactions)"
+      - "Tiered 10-year retention: Hot operational DB (0-2 yrs) -> Cool/Parquet Lakehouse (2-5 yrs) -> Azure Blob Archive with time-based WORM immutability lock (5-10+ yrs)"
+      - "Operationalized Crypto-Shredding separating PII blocks (encrypted with per-subject DEK) from non-PII financial ledger & audit metadata so GDPR erasure preserves financial/audit immutability"
+      - "Legal Hold flag override preventing DEK destruction or purge during active litigation/tail claims"
+    target_adrs: ["ADR-004", "ADR-005"]
+    primary_deliverables: ["D3", "D5"]
+    verification_method: "WORM policy verification, hash-chain integrity check, and simulated GDPR erasure + SOX ledger reconciliation audit"
+
+  - id: "NFR-08"
+    category: "Security"
+    requirement: "Full PII encryption at rest and in transit; field-level encryption for sensitive claim data"
+    notes: "GDPR-equivalent compliance"
+    target_metric:
+      in_transit: "TLS 1.3 (min TLS 1.2 for legacy partner HTTPS/webhooks; SSH-2 for transitional SFTP) + strict east-west mTLS"
+      at_rest: "AES-256 CMK (Customer-Managed Keys in Azure Key Vault Managed HSM / Key Vault)"
+      field_level_encryption: "Envelope encryption (KEK in Azure Key Vault + per-subject/claim DEK) for sensitive PII & medical/injury/bank fields"
+      plaintext_pii_in_kafka_headers_or_dlq: "0%"
+    measurement_point: "Schema validation gates, Key Vault audit logs, DB column encryption / ciphertext inspection, and SIEM PII leak alerts"
+    primary_owner_context: "cross-cutting-platform"
+    supporting_contexts:
+      - "claims-intake"
+      - "claims-adjudication"
+      - "claims-ledger"
+      - "fraud-intelligence"
+      - "partner-ecosystem"
+    architectural_mechanisms:
+      - "Ingress PII tokenization / envelope encryption at `claims-intake` and `partner-ecosystem` ACL boundaries"
+      - "Bounded-TTL local DEK cache in authorized consumers + event-driven `SubjectErased` cache invalidation"
+      - "Sensitive fields (national ID, medical narrative, bank IBAN/account, third-party injury details) stored as encrypted ciphertext blobs with deterministic blind indexes only where lookup is required"
+      - "Zero plaintext PII in application logs, Kafka message keys/headers, or DLQs (tokenized `subject_id` / `claim_id` only)"
+    target_adrs: ["ADR-004", "ADR-005"]
+    primary_deliverables: ["D2", "D3", "D5"]
+    verification_method: "Automated payload inspection in CI/staging verifying ciphertext persistence, TLS 1.3 cipher suite scan, and Key Vault access audit"
+
+open_ambiguities_to_lock:
+  - id: "AMB-01"
+    related_nfr: "NFR-02"
+    question: "Does '500 concurrent claim submissions' represent 500 simultaneous open client requests (e.g., ~500-1,000 req/s peak burst) or 500 submissions/minute?"
+    proposed_baseline_resolution: "Design for the stricter interpretation: 500 simultaneous in-flight FNOL submissions (~500+ req/s sustained intake burst during CAT storm events), ensuring generous headroom over ~2,329 avg daily claims."
+    lock_in_adr: "ADR-001, ADR-008"
+  - id: "AMB-02"
+    related_nfr: "NFR-04"
+    question: "NFR-04 specifies 'Single-region failover target' while ProtectYou operates across 6 regional markets."
+    proposed_baseline_resolution: "Clarify primary Azure region (3 Availability Zones for local HA) + Azure paired-region DR failover (meeting RTO <= 4h, RPO <= 1h) within the same overarching geopolitical/regulatory boundary unless a specific market legally mandates in-country residency (to be explicitly stated in `00-specs/market-assumptions.md`)."
+    lock_in_adr: "ADR-008"
+  - id: "AMB-03"
+    related_nfr: "NFR-03, NFR-06"
+    question: "Does NFR-03 (<= 200ms P95 read) apply to PolicyMaster lookups and document retrieval?"
+    proposed_baseline_resolution: "Yes for claims read endpoints served via Azure-local CQRS projections and PolicySnapshot read store; cold legacy DMS/PolicyMaster fallback paths are explicitly isolated behind async workflows or circuit-broken edge cases."
+    lock_in_adr: "ADR-003, ADR-004"

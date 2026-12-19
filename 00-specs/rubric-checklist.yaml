@@ -1,0 +1,461 @@
+# ProtectYou Insurance — ArchEval Scoring Rubric Checklist
+# Exact encoding of CECI THA Solution Architect v1.0 rubric (SFIA 9 Level 4/5)
+# Target: >= 85% (Gold) across every domain; hard gate >= 70% overall and >= 50% per domain.
+
+scoring_rules:
+  platform: "ArchEval"
+  benchmark: "SFIA 9 Level 4/5"
+  pass_threshold_overall_percent: 70
+  minimum_domain_score_percent: 50
+  auto_reject_if_missing_mandatory_deliverable: true
+  adr_multiplier_applied_to: ["APP", "INT"]
+  tier_ranges:
+    bronze: "50-69"
+    silver: "70-84"
+    gold: "85-100"
+
+mandatory_deliverables:
+  - id: "D1"
+    folder: "D1_ArchitectureOverview/"
+    accepted_formats: ["PDF", "DOCX"]
+    domains: ["APP", "BIZ"]
+    status: "pending"
+  - id: "D2"
+    folder: "D2_IntegrationBlueprint/"
+    accepted_formats: ["PDF", "DOCX"]
+    domains: ["INT"]
+    status: "pending"
+  - id: "D3"
+    folder: "D3_SecurityArchitecture/"
+    accepted_formats: ["PDF", "DOCX"]
+    domains: ["SEC"]
+    status: "pending"
+  - id: "D4"
+    folder: "D4_InfrastructureDesign/"
+    accepted_formats: ["PDF", "DOCX", "XLSX"]
+    domains: ["INF"]
+    status: "pending"
+  - id: "D5"
+    folder: "D5_DataArchitecture/"
+    accepted_formats: ["PDF", "DOCX", "XLSX"]
+    domains: ["DAT"]
+    status: "pending"
+  - id: "D6"
+    folder: "D6_ADRs/"
+    accepted_formats: ["PDF", "DOCX"]
+    minimum_count: 3
+    target_count: 8
+    format_standard: "Michael Nygard (Title, Status, Context, Decision, Alternatives Considered, Consequences)"
+    domains: ["APP", "INT"]
+    status: "pending"
+  - id: "D7"
+    folder: "D7_AIJournal/"
+    accepted_formats: ["Markdown", "PDF"]
+    domains: ["BIZ"]
+    status: "pending"
+  - id: "README"
+    file: "README.txt"
+    accepted_formats: ["TXT"]
+    purpose: "Brief orientation note for reviewer + NFR quick-index"
+    status: "pending"
+
+domains:
+  INT:
+    name: "Integration & API"
+    weight_percent: 20
+    min_score: 50
+    primary_deliverables: ["D2", "D6"]
+    indicators:
+      bronze:
+        - id: "INT-B1"
+          indicator: "REST APIs defined with at least CRUD operations"
+          target_artifacts: ["D2", "contracts/openapi-claims-v1.yaml"]
+          status: "pending"
+        - id: "INT-B2"
+          indicator: "Kafka or equivalent event backbone named"
+          target_artifacts: ["D2", "ADR-001"]
+          status: "pending"
+        - id: "INT-B3"
+          indicator: "Synchronous vs. asynchronous distinction made"
+          target_artifacts: ["D2", "ADR-001", "ADR-006"]
+          status: "pending"
+        - id: "INT-B4"
+          indicator: "Partner integration pattern described at conceptual level"
+          target_artifacts: ["D2"]
+          status: "pending"
+      silver:
+        - id: "INT-S1"
+          indicator: "OpenAPI spec or equivalent contract defined"
+          target_artifacts: ["D2", "contracts/openapi-claims-v1.yaml"]
+          status: "pending"
+        - id: "INT-S2"
+          indicator: "Event schema design with versioning strategy"
+          target_artifacts: ["D2", "contracts/asyncapi-events-v1.yaml", "contracts/schemas/"]
+          status: "pending"
+        - id: "INT-S3"
+          indicator: "API gateway with rate limiting and auth"
+          target_artifacts: ["D2", "D3"]
+          status: "pending"
+        - id: "INT-S4"
+          indicator: "Dead-letter queue (DLQ) handling"
+          target_artifacts: ["D2", "ADR-001"]
+          status: "pending"
+        - id: "INT-S5"
+          indicator: "Partner SLA and retry strategy documented"
+          target_artifacts: ["D2"]
+          status: "pending"
+        - id: "INT-S6"
+          indicator: "Mainframe integration pattern chosen with rationale"
+          target_artifacts: ["D2", "ADR-003"]
+          status: "pending"
+      gold:
+        - id: "INT-G1"
+          indicator: "Full API lifecycle governance including deprecation policy"
+          target_artifacts: ["D2"]
+          status: "pending"
+        - id: "INT-G2"
+          indicator: "Event sourcing with idempotency guarantees"
+          target_artifacts: ["D2", "D5", "ADR-004"]
+          status: "pending"
+        - id: "INT-G3"
+          indicator: "Choreography vs. orchestration decision with explicit trade-offs"
+          target_artifacts: ["D2", "ADR-001", "ADR-002"]
+          status: "pending"
+        - id: "INT-G4"
+          indicator: "Schema registry design (e.g., BACKWARD_TRANSITIVE compatibility)"
+          target_artifacts: ["D2", "D5", "ADR-001"]
+          status: "pending"
+        - id: "INT-G5"
+          indicator: "Circuit breaker pattern across all external integrations"
+          target_artifacts: ["D2", "ADR-003", "ADR-006"]
+          status: "pending"
+        - id: "INT-G6"
+          indicator: "Anti-corruption layer for PolicyMaster with explicit bounded context mapping"
+          target_artifacts: ["D2", "ADR-003", "00-specs/bounded-contexts.yaml"]
+          status: "pending"
+
+  APP:
+    name: "Application Architecture"
+    weight_percent: 20
+    min_score: 50
+    primary_deliverables: ["D1", "D6"]
+    indicators:
+      bronze:
+        - id: "APP-B1"
+          indicator: "Microservices decomposition proposed; at least 3 bounded contexts identified"
+          target_artifacts: ["D1", "00-specs/bounded-contexts.yaml", "ADR-002"]
+          status: "pending"
+        - id: "APP-B2"
+          indicator: "C4 Level 1 (System Context) and Level 2 (Container) diagrams present"
+          target_artifacts: ["D1", "diagrams/src/"]
+          status: "pending"
+        - id: "APP-B3"
+          indicator: "Migration approach named (strangler fig or big bang)"
+          target_artifacts: ["D1", "ADR-007"]
+          status: "pending"
+      silver:
+        - id: "APP-S1"
+          indicator: "Bounded contexts justified with domain reasoning"
+          target_artifacts: ["D1", "ADR-002", "00-specs/bounded-contexts.yaml"]
+          status: "pending"
+        - id: "APP-S2"
+          indicator: "Saga pattern or equivalent for distributed transactions"
+          target_artifacts: ["D1", "D2", "ADR-002"]
+          status: "pending"
+        - id: "APP-S3"
+          indicator: "ADRs present and structurally correct (Michael Nygard format)"
+          target_artifacts: ["D6"]
+          status: "pending"
+        - id: "APP-S4"
+          indicator: "Deployment unit granularity justified (aligned to 4 squads / 60 engineers)"
+          target_artifacts: ["D1", "ADR-002"]
+          status: "pending"
+        - id: "APP-S5"
+          indicator: "Migration phases with rollback strategy"
+          target_artifacts: ["D1", "ADR-007"]
+          status: "pending"
+      gold:
+        - id: "APP-G1"
+          indicator: "Domain events modelled with explicit aggregate boundaries (and Domain Relationship & Cardinality diagram)"
+          target_artifacts: ["D1", "00-specs/bounded-contexts.yaml", "ADR-002", "diagrams/src/domain-model-cardinality.mmd"]
+          status: "pending"
+        - id: "APP-G2"
+          indicator: "CQRS applied where appropriate with rationale"
+          target_artifacts: ["D1", "D5", "ADR-004"]
+          status: "pending"
+        - id: "APP-G3"
+          indicator: "ADRs demonstrate alternatives considered and consequences accepted"
+          target_artifacts: ["D6"]
+          status: "pending"
+        - id: "APP-G4"
+          indicator: "Fitness functions proposed for architecture governance (ArchUnit, contract tests, SLO gates)"
+          target_artifacts: ["D1", "D2"]
+          status: "pending"
+        - id: "APP-G5"
+          indicator: "Migration risk assessment with explicit go/no-go criteria"
+          target_artifacts: ["D1", "ADR-007"]
+          status: "pending"
+
+  INF:
+    name: "Infrastructure & Cloud"
+    weight_percent: 15
+    min_score: 50
+    primary_deliverables: ["D4"]
+    indicators:
+      bronze:
+        - id: "INF-B1"
+          indicator: "Azure chosen and justified"
+          target_artifacts: ["D4", "ADR-008"]
+          status: "pending"
+        - id: "INF-B2"
+          indicator: "Network topology described"
+          target_artifacts: ["D4", "diagrams/src/"]
+          status: "pending"
+        - id: "INF-B3"
+          indicator: "Kubernetes (AKS) or equivalent compute justified"
+          target_artifacts: ["D4", "ADR-008"]
+          status: "pending"
+        - id: "INF-B4"
+          indicator: "DR regions identified with RTO/RPO claims made (NFR-04)"
+          target_artifacts: ["D4", "ADR-008"]
+          status: "pending"
+        - id: "INF-B5"
+          indicator: "IaC approach named (Terraform or Bicep)"
+          target_artifacts: ["D4", "iac-reference/"]
+          status: "pending"
+      silver:
+        - id: "INF-S1"
+          indicator: "Hub-spoke network topology with rationale (including ExpressRoute/VPN to mainframe)"
+          target_artifacts: ["D4", "ADR-008"]
+          status: "pending"
+        - id: "INF-S2"
+          indicator: "AKS cluster design including node pools and autoscaling"
+          target_artifacts: ["D4", "ADR-008"]
+          status: "pending"
+        - id: "INF-S3"
+          indicator: "DR architecture with active-passive vs. active-active decision and rationale"
+          target_artifacts: ["D4", "ADR-008"]
+          status: "pending"
+        - id: "INF-S4"
+          indicator: "Terraform/Bicep module structure described"
+          target_artifacts: ["D4", "iac-reference/modules/"]
+          status: "pending"
+        - id: "INF-S5"
+          indicator: "FinOps estimate with at least 3 SKU-level line items and Year 3 savings path"
+          target_artifacts: ["D4", "docs/D4_InfrastructureDesign/finops_model.xlsx"]
+          status: "pending"
+      gold:
+        - id: "INF-G1"
+          indicator: "Management group hierarchy with policy inheritance"
+          target_artifacts: ["D4", "iac-reference/policy/"]
+          status: "pending"
+        - id: "INF-G2"
+          indicator: "Spot/preemptible node pool strategy for non-latency-sensitive workloads"
+          target_artifacts: ["D4", "ADR-008"]
+          status: "pending"
+        - id: "INF-G3"
+          indicator: "DR failover test plan using chaos engineering approach (and DORA alignment)"
+          target_artifacts: ["D4", "ADR-008"]
+          status: "pending"
+        - id: "INF-G4"
+          indicator: "GitOps-based IaC pipeline with drift detection and policy-as-code"
+          target_artifacts: ["D4", "iac-reference/policy/"]
+          status: "pending"
+        - id: "INF-G5"
+          indicator: "FinOps levers including reserved instances and right-sizing schedule (plus Kafka node sizing rationale)"
+          target_artifacts: ["D4", "docs/D4_InfrastructureDesign/finops_model.xlsx"]
+          status: "pending"
+
+  SEC:
+    name: "Security & Compliance"
+    weight_percent: 20
+    min_score: 50
+    primary_deliverables: ["D3"]
+    indicators:
+      bronze:
+        - id: "SEC-B1"
+          indicator: "Zero-trust named and described (NFR-05)"
+          target_artifacts: ["D3"]
+          status: "pending"
+        - id: "SEC-B2"
+          indicator: "OAuth2/OIDC or equivalent for API auth"
+          target_artifacts: ["D3", "D2"]
+          status: "pending"
+        - id: "SEC-B3"
+          indicator: "Encryption at rest and in transit addressed (NFR-08)"
+          target_artifacts: ["D3"]
+          status: "pending"
+        - id: "SEC-B4"
+          indicator: "PII handling approach described"
+          target_artifacts: ["D3", "ADR-005"]
+          status: "pending"
+        - id: "SEC-B5"
+          indicator: "SOX IT General Controls acknowledged"
+          target_artifacts: ["D3"]
+          status: "pending"
+      silver:
+        - id: "SEC-S1"
+          indicator: "Service mesh or equivalent for mTLS between services"
+          target_artifacts: ["D3", "D4"]
+          status: "pending"
+        - id: "SEC-S2"
+          indicator: "RBAC model for internal services, adjusters, and partner APIs (aligned to PER-01-Claimant .. PER-07-Finance-Compliance-Regulator)"
+          target_artifacts: ["D3", "00-specs/personas-and-journeys.yaml"]
+          status: "pending"
+        - id: "SEC-S3"
+          indicator: "Field-level encryption for claims PII with key management approach"
+          target_artifacts: ["D3", "ADR-005"]
+          status: "pending"
+        - id: "SEC-S4"
+          indicator: "STRIDE threat model for claims submission path"
+          target_artifacts: ["D3", "diagrams/src/"]
+          status: "pending"
+        - id: "SEC-S5"
+          indicator: "SOX IT General Controls mapping (Access/SoD, Change Mgmt, Computer Ops, Migration IPE)"
+          target_artifacts: ["D3"]
+          status: "pending"
+      gold:
+        - id: "SEC-G1"
+          indicator: "Zero-trust network segmentation with microsegmentation rationale (NSGs + Private Endpoints + service mesh)"
+          target_artifacts: ["D3", "D4"]
+          status: "pending"
+        - id: "SEC-G2"
+          indicator: "Secrets management strategy (Azure Key Vault) integrated into CI/CD"
+          target_artifacts: ["D3", "D4"]
+          status: "pending"
+        - id: "SEC-G3"
+          indicator: "GDPR erasure strategy in Kafka (operationalized crypto-shredding + legal hold separation)"
+          target_artifacts: ["D3", "D5", "ADR-005"]
+          status: "pending"
+        - id: "SEC-G4"
+          indicator: "Concrete SIEM alerting rules (e.g., Microsoft Sentinel KQL) for top 3 STRIDE threats"
+          target_artifacts: ["D3"]
+          status: "pending"
+        - id: "SEC-G5"
+          indicator: "Regulatory compliance matrix covering all six markets"
+          target_artifacts: ["D3", "00-specs/market-assumptions.md"]
+          status: "pending"
+
+  DAT:
+    name: "Data Architecture"
+    weight_percent: 15
+    min_score: 50
+    primary_deliverables: ["D5"]
+    indicators:
+      bronze:
+        - id: "DAT-B1"
+          indicator: "Operational database chosen and justified for claims transactional data"
+          target_artifacts: ["D5", "ADR-004"]
+          status: "pending"
+        - id: "DAT-B2"
+          indicator: "Kafka as event backbone acknowledged"
+          target_artifacts: ["D5", "ADR-001"]
+          status: "pending"
+        - id: "DAT-B3"
+          indicator: "Analytics layer proposed"
+          target_artifacts: ["D5"]
+          status: "pending"
+        - id: "DAT-B4"
+          indicator: "Fraud scoring data pipeline described at conceptual level"
+          target_artifacts: ["D5", "ADR-006"]
+          status: "pending"
+        - id: "DAT-B5"
+          indicator: "10-year retention addressed (NFR-07)"
+          target_artifacts: ["D5", "ADR-004"]
+          status: "pending"
+      silver:
+        - id: "DAT-S1"
+          indicator: "Database partitioning or sharding strategy for NFR-02 write throughput"
+          target_artifacts: ["D5", "ADR-004"]
+          status: "pending"
+        - id: "DAT-S2"
+          indicator: "Kafka topic design with key partition decisions"
+          target_artifacts: ["D5", "00-specs/topic-registry.yaml", "ADR-001"]
+          status: "pending"
+        - id: "DAT-S3"
+          indicator: "Event sourcing pattern and its relationship to the immutable audit log"
+          target_artifacts: ["D5", "ADR-004"]
+          status: "pending"
+        - id: "DAT-S4"
+          indicator: "Feature store design for real-time fraud scoring under 300ms (NFR-06)"
+          target_artifacts: ["D5", "ADR-006"]
+          status: "pending"
+        - id: "DAT-S5"
+          indicator: "GDPR erasure strategy in Kafka"
+          target_artifacts: ["D5", "D3", "ADR-005"]
+          status: "pending"
+      gold:
+        - id: "DAT-G1"
+          indicator: "Data mesh or equivalent domain-owned data products for analytics decoupling"
+          target_artifacts: ["D5"]
+          status: "pending"
+        - id: "DAT-G2"
+          indicator: "Real-time and batch pipeline coexistence strategy"
+          target_artifacts: ["D5", "ADR-006"]
+          status: "pending"
+        - id: "DAT-G3"
+          indicator: "Data lineage tooling named and integrated (e.g., Microsoft Purview / OpenLineage)"
+          target_artifacts: ["D5"]
+          status: "pending"
+        - id: "DAT-G4"
+          indicator: "Polyglot persistence justified per service with consistency trade-offs articulated"
+          target_artifacts: ["D5", "ADR-004"]
+          status: "pending"
+        - id: "DAT-G5"
+          indicator: "Retention tiering (Hot/Cool/WORM Archive) with cost and compliance trade-offs"
+          target_artifacts: ["D5", "D4"]
+          status: "pending"
+
+  BIZ:
+    name: "Business Domain"
+    weight_percent: 10
+    min_score: 50
+    primary_deliverables: ["D1", "D7"]
+    indicators:
+      bronze:
+        - id: "BIZ-B1"
+          indicator: "Claims lifecycle from FNOL to settlement described (JRN-01-STP-Claims-Intake .. JRN-06-GDPR-Erasure-Retention)"
+          target_artifacts: ["D1", "00-specs/bounded-contexts.yaml", "00-specs/personas-and-journeys.yaml"]
+          status: "pending"
+        - id: "BIZ-B2"
+          indicator: "Key business stakeholders and user personas identified (PER-01-Claimant .. PER-07-Finance-Compliance-Regulator)"
+          target_artifacts: ["D1", "00-specs/personas-and-journeys.yaml"]
+          status: "pending"
+        - id: "BIZ-B3"
+          indicator: "Business value of modernization connected to technical choices"
+          target_artifacts: ["D1"]
+          status: "pending"
+      silver:
+        - id: "BIZ-S1"
+          indicator: "Domain events mapped to business process milestones and user journeys"
+          target_artifacts: ["D1", "00-specs/bounded-contexts.yaml", "00-specs/personas-and-journeys.yaml"]
+          status: "pending"
+        - id: "BIZ-S2"
+          indicator: "Partner ecosystem (repairers, legal, regulators) modelled"
+          target_artifacts: ["D1", "D2", "00-specs/bounded-contexts.yaml", "00-specs/personas-and-journeys.yaml"]
+          status: "pending"
+        - id: "BIZ-S3"
+          indicator: "Fraud impact on settlement velocity quantified conceptually (80/15/5 STP vs manual review)"
+          target_artifacts: ["D1", "ADR-006"]
+          status: "pending"
+        - id: "BIZ-S4"
+          indicator: "AI Working Journal demonstrates structured thinking"
+          target_artifacts: ["D7"]
+          status: "pending"
+      gold:
+        - id: "BIZ-G1"
+          indicator: "Claims domain model aligns with industry standard (ACORD semantics + INDEMNITY/ALAE separation + entity cardinality)"
+          target_artifacts: ["D1", "00-specs/bounded-contexts.yaml", "diagrams/src/domain-model-cardinality.mmd"]
+          status: "pending"
+        - id: "BIZ-G2"
+          indicator: "Business KPIs proposed with measurement approach (STP %, cycle time, fraud precision/recall vs loss ratio)"
+          target_artifacts: ["D1", "D5"]
+          status: "pending"
+        - id: "BIZ-G3"
+          indicator: "Regulatory nuance across 6 markets addressed"
+          target_artifacts: ["D1", "D3", "00-specs/market-assumptions.md"]
+          status: "pending"
+        - id: "BIZ-G4"
+          indicator: "AI Working Journal demonstrates critical override of AI suggestions with business reasoning"
+          target_artifacts: ["D7"]
+          status: "pending"

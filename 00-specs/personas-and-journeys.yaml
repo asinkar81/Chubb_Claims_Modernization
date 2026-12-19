@@ -1,0 +1,210 @@
+# ProtectYou Insurance — User Personas & End-to-End Claims Journeys
+# Single Source of Truth (SSOT) providing the human/stakeholder & lifecycle lens
+# across bounded contexts, IAM/RBAC, APIs, and NFRs.
+
+metadata:
+  purpose: >
+    Anchor architectural decisions (ADR-001..ADR-008), API contracts, IAM/RBAC policies,
+    and D1/D2/D3/D5 storytelling in concrete P&C user personas and end-to-end claims journeys.
+
+personas:
+  - id: "PER-01-Claimant"
+    name: "Policyholder / Claimant"
+    type: "External Customer (Motor & Property across 6 markets)"
+    auth_model: "OAuth2/OIDC Customer Identity (Microsoft Entra External ID) via APIM"
+    primary_contexts: ["claims-intake", "claims-adjudication"]
+    goals:
+      - "Submit FNOL quickly via web/mobile portal, even during CAT storm surges."
+      - "Upload staggered photos/documents over 24-72 hours and track real-time claim status."
+      - "Receive same-day payout for straightforward claims and exercise GDPR privacy/erasure rights."
+    key_nfrs: ["NFR-01", "NFR-02", "NFR-03", "NFR-08"]
+
+  - id: "PER-02-Intake-Agent"
+    name: "FNOL Intake / Contact Center Agent"
+    type: "Internal Frontline Operations Staff"
+    auth_model: "Microsoft Entra ID OAuth2/OIDC + RBAC (role: intake_agent, market-scoped)"
+    primary_contexts: ["claims-intake"]
+    goals:
+      - "Capture phone-assisted FNOL rapidly with incomplete initial details during peak CAT events."
+      - "Verify coverage on exact Date of Loss via PolicySnapshot (with circuit-broken same-day-inception fallback)."
+    key_nfrs: ["NFR-01", "NFR-02", "NFR-03"]
+
+  - id: "PER-03-Claims-Adjuster"
+    name: "Licensed Claims Adjuster (Tier 1 & Senior / Complex)"
+    type: "Internal Licensed Claims Specialist"
+    auth_model: "Microsoft Entra ID OAuth2/OIDC + Tiered RBAC/ABAC (market-scoped, monetary authority caps)"
+    primary_contexts: ["claims-adjudication", "claims-ledger", "partner-ecosystem"]
+    goals:
+      - "Focus on the ~15% assisted and ~5% complex claims while ~80% routine claims clear via STP."
+      - "Load unified claim summaries, Date-of-Loss policy terms, repair estimates, and fraud reason codes within <= 200ms P95."
+      - "Execute human-attributed coverage denials, above-cap reserve approvals (INDEMNITY/ALAE), and tail claim reopenings."
+    sox_and_compliance_constraints:
+      - "Coverage denials (CoverageDenied) and above-threshold reserve approvals MUST carry authenticated human actor_id."
+      - "Subject to SOX Separation of Duties (SoD) maker-checker controls for high-value payouts."
+    key_nfrs: ["NFR-03", "NFR-05", "NFR-07", "NFR-08"]
+
+  - id: "PER-04-SIU-Investigator"
+    name: "Special Investigations Unit (SIU) / Fraud Investigator"
+    type: "Internal Fraud & Financial Crime Specialist"
+    auth_model: "Microsoft Entra ID OAuth2/OIDC + Privileged Identity Management (PIM) & elevated audit logging"
+    primary_contexts: ["fraud-intelligence", "claims-adjudication"]
+    goals:
+      - "Review HIGH fraud score referrals (FraudHighRiskFlagged) and async cross-claim ring alerts (FraudRingAlertRaised)."
+      - "Inspect explainable ML feature attributions without delaying low-risk STP payouts."
+      - "Apply fraud/legal holds to prevent premature DEK destruction under GDPR erasure requests."
+    key_nfrs: ["NFR-05", "NFR-06", "NFR-07", "NFR-08"]
+
+  - id: "PER-05-Repairer-Surveyor"
+    name: "Repairer & Independent Field Surveyor Partner"
+    type: "External Ecosystem Partner (Motor garages, property contractors, independent assessors)"
+    auth_model: "APIM OAuth2 Client Credentials / mTLS (plus transitional SFTP bridge during 18-month migration)"
+    primary_contexts: ["partner-ecosystem", "claims-intake"]
+    goals:
+      - "Receive structured RepairerAssigned dispatches and submit itemized DamageEstimate payloads."
+      - "Submit completion invoices routed accurately to INDEMNITY (repair work) or ALAE (independent surveyor fees)."
+    key_nfrs: ["NFR-01", "NFR-02", "NFR-05", "NFR-08"]
+
+  - id: "PER-06-Legal-Recovery-Partner"
+    name: "External Legal Counsel & Recovery Vendor"
+    type: "External Legal & Salvage/Subrogation Partner"
+    auth_model: "Microsoft Entra ID B2B / Partner API OAuth2 + mTLS (strict claim-scoped & market-scoped access)"
+    primary_contexts: ["partner-ecosystem", "claims-adjudication", "claims-ledger"]
+    goals:
+      - "Manage litigated claims (including post-closure ClaimReopened events) and submit legal fee invoices (ALAE)."
+      - "Coordinate salvage disposal (SALVAGE_RECOVERY) and third-party subrogation (SUBROGATION_RECOVERY)."
+      - "Enforce active legal_hold_flag blocking automated PII crypto-shredding."
+    key_nfrs: ["NFR-05", "NFR-07", "NFR-08"]
+
+  - id: "PER-07-Finance-Compliance-Regulator"
+    name: "Finance Controller, Compliance/DPO & Market Regulator"
+    type: "Internal Governance (SOX / GDPR / Actuarial) & External Statutory Regulators (6 Markets)"
+    auth_model: "Entra ID PIM + SoD roles (Finance/DPO) / Signed Regulatory Reporting APIs"
+    primary_contexts: ["claims-ledger", "claims-adjudication", "fraud-intelligence", "partner-ecosystem"]
+    goals:
+      - "Reconcile INDEMNITY, ALAE, ULAE_ALLOCATION, and recoveries against ClaimsCore/General Ledger (SOX ITGCs)."
+      - "Execute GDPR subject erasure via per-subject DEK destruction while preserving 10-year WORM financial & audit logs."
+      - "Deliver statutory regulatory reports and open-lineage (Purview) auditability across all 6 markets."
+    key_nfrs: ["NFR-05", "NFR-07", "NFR-08"]
+
+claims_journeys:
+  - id: "JRN-01-STP-Claims-Intake"
+    name: "Straight-Through Processing (STP) — Same-Day Settlement (~80% Volume)"
+    target_outcome: "Automated intake, Date-of-Loss coverage check, <= 300ms fraud clearance, and same-day INDEMNITY payout without adjuster queue wait."
+    personas_involved: ["PER-01-Claimant", "PER-02-Intake-Agent", "PER-05-Repairer-Surveyor"]
+    lifecycle_flow:
+      - step: 1
+        persona: "PER-01-Claimant / PER-02-Intake-Agent"
+        context: "claims-intake"
+        action: "Submits FNOL with idempotency_key; PII tokenized at ingress; emits FNOLSubmitted."
+      - step: 2
+        persona: "System (PolicyMaster ACL)"
+        context: "claims-intake"
+        action: "Verifies policy terms active on exact LossEvent.date_of_loss against bitemporal PolicySnapshot; emits CoverageVerified."
+      - step: 3
+        persona: "System (ML Inference)"
+        context: "fraud-intelligence"
+        action: "Evaluates online Redis features + ML model within <= 300ms SLA (NFR-06); emits FraudScored (LOW)."
+      - step: 4
+        persona: "System (STP Engine)"
+        context: "claims-adjudication"
+        action: "Opens claim (ClaimOpened), classifies STP tier (TriageClassified), and issues StraightThroughApproved within monetary cap."
+      - step: 5
+        persona: "System / PER-05-Repairer-Surveyor"
+        context: "claims-ledger & partner-ecosystem"
+        action: "Sets initial reserve (ReserveSet), nets DEDUCTIBLE, disburses INDEMNITY payout (PaymentIssued), and closes claim (ClaimClosed)."
+    nfrs_exercised: ["NFR-01", "NFR-03", "NFR-06", "NFR-07", "NFR-08"]
+
+  - id: "JRN-02-CAT-Storm-Intake"
+    name: "Catastrophe (CAT) Storm Surge & Staggered Evidence Intake"
+    target_outcome: "Absorb 500 concurrent FNOL submissions (NFR-02) with zero dropped claims and accept staggered documents over 24-72h."
+    personas_involved: ["PER-01-Claimant", "PER-02-Intake-Agent", "PER-05-Repairer-Surveyor", "PER-03-Claims-Adjuster"]
+    lifecycle_flow:
+      - step: 1
+        persona: "PER-01-Claimant / PER-02-Intake-Agent"
+        context: "claims-intake"
+        action: "500 concurrent FNOL bursts buffered via APIM + partitioned Kafka backbone; partial payloads accepted immediately (FNOLSubmitted)."
+      - step: 2
+        persona: "PER-01-Claimant"
+        context: "claims-intake"
+        action: "Uploads storm damage photos/police reports over next 24-72h (FNOLSupplemented, DocumentAttached -> Blob WORM)."
+      - step: 3
+        persona: "PER-05-Repairer-Surveyor / PER-03-Claims-Adjuster"
+        context: "partner-ecosystem & claims-ledger"
+        action: "Field surveyor dispatched (ALAE) and repairer submits DamageEstimate (RepairEstimateReceived); adjuster updates reserve (ReserveAdjusted)."
+    nfrs_exercised: ["NFR-01", "NFR-02", "NFR-04", "NFR-08"]
+
+  - id: "JRN-03-Adjuster-Adjudication"
+    name: "Adjuster-Managed Complex Claim, Reserve Governance & Coverage Denial (~15%/~5%)"
+    target_outcome: "Equip licensed adjusters with <= 200ms CQRS workbench views and enforce human attribution for denials and high-value reserves."
+    personas_involved: ["PER-01-Claimant", "PER-03-Claims-Adjuster", "PER-05-Repairer-Surveyor", "PER-06-Legal-Recovery-Partner"]
+    lifecycle_flow:
+      - step: 1
+        persona: "System"
+        context: "claims-adjudication"
+        action: "Triage routes moderate/complex claim (ClaimAssignedToAdjuster) into adjuster_task_queue."
+      - step: 2
+        persona: "PER-03-Claims-Adjuster"
+        context: "claims-adjudication"
+        action: "Reads unified claim_read_view (<= 200ms P95, NFR-03) including Date-of-Loss PolicySnapshot, estimates, and fraud reason codes."
+      - step: 3
+        persona: "PER-03-Claims-Adjuster"
+        context: "claims-adjudication & claims-ledger"
+        action: "Either approves above-cap ReserveSet/ReserveAdjusted (SOX maker-checker) -> ClaimSettled -> PaymentIssued, OR issues human-attributed CoverageDenied (actor_id immutable in claim_event_stream)."
+    nfrs_exercised: ["NFR-03", "NFR-05", "NFR-07", "NFR-08"]
+
+  - id: "JRN-04-Fraud-Escalation-SIU"
+    name: "Real-Time Fraud Escalation, SIU Investigation & Async Ring Detection"
+    target_outcome: "Flag suspicious claims within <= 300ms online path and uncover organized multi-claim rings asynchronously."
+    personas_involved: ["PER-01-Claimant", "PER-04-SIU-Investigator", "PER-03-Claims-Adjuster"]
+    lifecycle_flow:
+      - step: 1
+        persona: "System"
+        context: "fraud-intelligence"
+        action: "Online model emits FraudScored (HIGH) + FraudHighRiskFlagged (circuit-breaker fallback to FRAUD_SCORE_PENDING_ASYNC if >280ms)."
+      - step: 2
+        persona: "PER-04-SIU-Investigator"
+        context: "fraud-intelligence & claims-adjudication"
+        action: "Claim held from STP and routed to SIU workbench; async stream processor raises FraudRingAlertRaised across shared repairers/bank accounts/phones."
+      - step: 3
+        persona: "PER-04-SIU-Investigator / PER-03-Claims-Adjuster"
+        context: "claims-adjudication"
+        action: "SIU places legal/fraud hold or clears claim back to PER-03-Claims-Adjuster for standard adjudication."
+    nfrs_exercised: ["NFR-05", "NFR-06", "NFR-07", "NFR-08"]
+
+  - id: "JRN-05-Litigation-Recovery"
+    name: "Tail Litigation Reopening, Subrogation & Salvage Recovery"
+    target_outcome: "Support post-closure reopening years later and separate inbound recoveries and external legal ALAE from INDEMNITY."
+    personas_involved: ["PER-06-Legal-Recovery-Partner", "PER-05-Repairer-Surveyor", "PER-03-Claims-Adjuster", "PER-07-Finance-Compliance-Regulator"]
+    lifecycle_flow:
+      - step: 1
+        persona: "PER-06-Legal-Recovery-Partner"
+        context: "partner-ecosystem & claims-adjudication"
+        action: "External legal notice arrives post-closure (LegalNoticeReceived -> ClaimReopened) and sets legal_hold_flag."
+      - step: 2
+        persona: "PER-06-Legal-Recovery-Partner / PER-03-Claims-Adjuster"
+        context: "claims-ledger"
+        action: "Defense legal counsel fees booked as ALAE; any supplemental injury/damage award booked as INDEMNITY."
+      - step: 3
+        persona: "PER-05-Repairer-Surveyor / PER-06-Legal-Recovery-Partner / PER-07-Finance-Compliance-Regulator"
+        context: "claims-ledger"
+        action: "Salvage proceeds (SALVAGE_RECOVERY) and third-party insurer collections (SUBROGATION_RECOVERY) post to ClaimLedger and reconcile (LedgerReconciled)."
+    nfrs_exercised: ["NFR-05", "NFR-07", "NFR-08"]
+
+  - id: "JRN-06-GDPR-Erasure-Retention"
+    name: "GDPR Subject Erasure vs. 10-Year Financial & Audit Retention"
+    target_outcome: "Fulfill GDPR right-to-erasure across immutable Kafka logs and DBs without breaking 10-year SOX financial & audit immutability."
+    personas_involved: ["PER-01-Claimant", "PER-07-Finance-Compliance-Regulator", "PER-04-SIU-Investigator", "PER-06-Legal-Recovery-Partner"]
+    lifecycle_flow:
+      - step: 1
+        persona: "PER-01-Claimant -> PER-07-Finance-Compliance-Regulator"
+        context: "claims-intake & claims-adjudication"
+        action: "DPO validates SubjectErasureRequested against active legal_hold_flag (litigation/SIU holds defer erasure)."
+      - step: 2
+        persona: "PER-07-Finance-Compliance-Regulator"
+        context: "cross-cutting-platform"
+        action: "Destroys per-subject DEK in Azure Key Vault and emits SubjectErased to invalidate consumer DEK caches."
+      - step: 3
+        persona: "System"
+        context: "claims-ledger & claims-adjudication"
+        action: "Encrypted PII blocks across Kafka, DBs, and WORM archives become permanently unreadable (NFR-08), while non-PII ledger amounts (INDEMNITY/ALAE) and AuditEventStream remain intact for 10 years (NFR-07)."
+    nfrs_exercised: ["NFR-05", "NFR-07", "NFR-08"]
