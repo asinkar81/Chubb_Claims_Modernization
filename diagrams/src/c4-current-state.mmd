@@ -1,0 +1,46 @@
+%% C4 Current-State Architecture — ProtectYou Insurance (On-Premises Legacy Baseline)
+%% Depicts pre-modernisation estate, legacy bottlenecks, and manual touchpoints.
+flowchart TB
+    subgraph Users_And_Partners["External & Internal Actors (Current State)"]
+        PER01["PER-01-Claimant<br/>[Person: Policyholder]<br/>Phone / Web Form"]
+        PER02["PER-02-Intake-Agent<br/>[Person: Call Center]<br/>Manual FNOL Entry"]
+        PER03["PER-03-Claims-Adjuster<br/>[Person: Claims Adjuster]<br/>Manual Triage & Fraud Review"]
+        PER04["PER-04-SIU-Investigator<br/>[Person: Fraud Specialist]<br/>Manual Escalation Queue"]
+        PER05["PER-05-Repairer-Surveyor<br/>[External: Repairers / Assessors]<br/>Batch File Exchange"]
+        PER06["PER-06-Legal-Recovery-Partner<br/>[External: Legal / Recoveries]<br/>Batch File Exchange"]
+        PER07["PER-07-Finance-Compliance-Regulator<br/>[Person/External: Finance & Regulators]<br/>Manual Reconciliation & Reports"]
+    end
+
+    subgraph OnPrem_DC["ProtectYou On-Premises Data Center (Single-Region Deployment — No Multi-AZ/DR)"]
+        ClaimsCore["ClaimsCore Monolith<br/>[Container: Java EE 2009]<br/>Coupled FNOL, Adjudication, Ledger & UI<br/>Bottleneck: Fails NFR-02 (500 CAT concurrent)"]
+        ClaimsDB[("ClaimsCore DB<br/>[Database: SQL Server 2016]<br/>Single-node lock contention<br/>No field-level crypto-shredding")]
+        PolicyMaster["PolicyMaster<br/>[System: COBOL Mainframe]<br/>System of Record + Billing Status"]
+        LegacyDMS[("Legacy On-Prem DMS<br/>[Storage: Proprietary File/DB]<br/>No API Layer")]
+        BatchBI["Overnight Batch Reporting<br/>[Container: ETL / Scheduled Jobs]<br/>No real-time dashboards or fraud ML"]
+        SFTPGW["Legacy SFTP Gateway<br/>[Container: SSH-2 File Drop]<br/>No real-time REST/webhooks"]
+        ERPGL["Enterprise ERP / General Ledger<br/>[External Enterprise System]<br/>Batch GL & Payment Files"]
+    end
+
+    PER01 -->|"Phone / Web Portal"| PER02
+    PER02 -->|"Monolithic UI (No STP)"| ClaimsCore
+    PER03 -->|"Manual Review & Fraud Check (Violates NFR-06)"| ClaimsCore
+    PER04 -->|"Spreadsheet / Email Escalations"| PER03
+
+    ClaimsCore -->|"JDBC (Coupled Schema)"| ClaimsDB
+    PolicyMaster -->|"Nightly Batch ETL (Up to 24h Staleness)"| ClaimsDB
+    ClaimsCore -->|"Proprietary File Share / Mount (No API)"| LegacyDMS
+    ClaimsDB -->|"Overnight Batch ETL (T+1 Latency)"| BatchBI
+    BatchBI -->|"Static Reports"| PER07
+    ClaimsCore -->|"Batch GL / Payment Files"| ERPGL
+    ERPGL -->|"SOX Audit"| PER07
+
+    PER05 <-->|"SFTP Batch CSV/XML (No Real-Time SLA)"| SFTPGW
+    PER06 <-->|"SFTP Batch Files / Email"| SFTPGW
+    SFTPGW <-->|"Scheduled File Polling"| ClaimsCore
+
+    classDef legacy fill:#fde8e8,stroke:#b91c1c,stroke-width:2px,color:#111827
+    classDef actor fill:#e0f2fe,stroke:#0369a1,stroke-width:1.5px,color:#111827
+    classDef external fill:#f3f4f6,stroke:#4b5563,stroke-width:1.5px,color:#111827
+    class ClaimsCore,ClaimsDB,PolicyMaster,LegacyDMS,BatchBI,SFTPGW legacy
+    class PER01,PER02,PER03,PER04,PER07 actor
+    class PER05,PER06,ERPGL external

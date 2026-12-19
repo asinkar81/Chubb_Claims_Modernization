@@ -1,0 +1,53 @@
+%% C4 Level 1 (System Context) — ProtectYou Modernised Claims Platform (Target State)
+%% Shows registered personas (PER-01..PER-07), central Azure claims platform, and enterprise/partner boundaries.
+flowchart TB
+    subgraph Personas["User Personas (00-specs/personas-and-journeys.yaml)"]
+        PER01["PER-01-Claimant<br/>[Person: Policyholder / Claimant]<br/>6 Markets (Motor & Property)"]
+        PER02["PER-02-Intake-Agent<br/>[Person: Contact Center Agent]<br/>Assisted FNOL Intake"]
+        PER03["PER-03-Claims-Adjuster<br/>[Person: Licensed Adjuster]<br/>15% Assisted / 5% Complex / Denials"]
+        PER04["PER-04-SIU-Investigator<br/>[Person: Fraud Investigator]<br/>High-Risk & Ring Review"]
+        PER07["PER-07-Finance-Compliance-Regulator<br/>[Person/External: Finance, DPO & 6 Regulators]<br/>SOX, GDPR & Statutory Reporting"]
+    end
+
+    TargetPlatform["ProtectYou Modernised Claims Platform<br/>[Software System: Microsoft Azure Microservices]<br/>4 Squads / 5 Bounded Contexts<br/>99.9% API (NFR-01) | 500 CAT Concurrent (NFR-02)<br/>&lt;=200ms Read P95 (NFR-03) | &lt;=300ms Fraud (NFR-06)"]
+
+    subgraph External_Partners["External Ecosystem Partners"]
+        PER05["PER-05-Repairer-Surveyor<br/>[External: Repairers & Surveyors]<br/>REST/Webhooks + Transitional SFTP"]
+        PER06["PER-06-Legal-Recovery-Partner<br/>[External: Legal & Salvage/Subrogation]<br/>B2B API + mTLS"]
+    end
+
+    subgraph Enterprise_Systems["Adjacent Enterprise Systems & Legacy Estate"]
+        Entra["Microsoft Entra ID / External ID<br/>[External IAM: OAuth2/OIDC & PIM]"]
+        PolicyMaster["PolicyMaster Mainframe<br/>[External System: COBOL — As-Is]<br/>Policy Terms & Billing Status"]
+        CRM["Contact Center (CCaaS/Genesys) & CRM<br/>[External Systems — As-Is]<br/>Agent Desktop, SMS/Email/Push"]
+        SalesBroker["Sales / Broker Portal & Commissions<br/>[External Systems — As-Is]<br/>Claim Status & Loss-Ratio Feeds"]
+        EDW["Enterprise Data Warehouse (EDW)<br/>[External System — As-Is]<br/>Cross-Enterprise BI & Actuarial"]
+        ERP["Enterprise ERP / GL & Payment Rails<br/>[External System — As-Is]<br/>INDEMNITY/ALAE Payouts & SOX GL"]
+        TransitionalLegacy["ClaimsCore & Legacy DMS<br/>[Transitional Estate: 18-Month Sunset]<br/>Java EE + SQL Server + API-less DMS"]
+    end
+
+    PER01 -->|"HTTPS/TLS 1.3 (Entra External ID JWT)<br/>FNOL, Docs, Status (JRN-01, JRN-02, JRN-06)"| TargetPlatform
+    PER02 -->|"HTTPS/TLS 1.3 (Entra ID OIDC)<br/>Assisted FNOL & Policy Check"| TargetPlatform
+    PER03 -->|"HTTPS/TLS 1.3 (Entra ID RBAC)<br/>Workbench, Denials, Reserves (JRN-03)"| TargetPlatform
+    PER04 -->|"HTTPS/TLS 1.3 (Entra ID PIM)<br/>SIU Fraud & Ring Triage (JRN-04)"| TargetPlatform
+    PER07 -->|"HTTPS/TLS 1.3 (PIM / Signed API)<br/>SOX Recon, GDPR Erasure, Regulatory Reports"| TargetPlatform
+
+    TargetPlatform <-->|"OAuth2 Client Creds / mTLS (Transitional SFTP)<br/>Dispatches, Estimates & Invoices"| PER05
+    TargetPlatform <-->|"Entra B2B OAuth2 / mTLS<br/>Litigation Notices, ALAE, Recoveries (JRN-05)"| PER06
+
+    TargetPlatform -->|"OIDC Token Validation & Workload Identity (NFR-05)"| Entra
+    PolicyMaster -->|"ExpressRoute: CDC/ETL Sync + CB Fallback<br/>Bitemporal Policy & Billing Status"| TargetPlatform
+    TargetPlatform -->|"APIM Read/FNOL APIs & Status Events"| CRM
+    TargetPlatform -->|"APIM Broker Read APIs & Loss-Ratio Data Products"| SalesBroker
+    TargetPlatform -->|"Purview-Cataloged Medallion Gold Feeds"| EDW
+    TargetPlatform <-->|"Idempotent Payment API & Daily SOX Recon"| ERP
+    TargetPlatform <-->|"ExpressRoute: Strangler ACL (Echo-Suppressed) & DMS Read ACL"| TransitionalLegacy
+
+    classDef target fill:#dbeafe,stroke:#1d4ed8,stroke-width:2.5px,color:#111827
+    classDef actor fill:#e0f2fe,stroke:#0369a1,stroke-width:1.5px,color:#111827
+    classDef external fill:#f3f4f6,stroke:#4b5563,stroke-width:1.5px,color:#111827
+    classDef transitional fill:#fef3c7,stroke:#b45309,stroke-width:1.5px,color:#111827
+    class TargetPlatform target
+    class PER01,PER02,PER03,PER04,PER07 actor
+    class PER05,PER06,Entra,PolicyMaster,CRM,SalesBroker,EDW,ERP external
+    class TransitionalLegacy transitional

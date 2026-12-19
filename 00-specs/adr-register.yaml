@@ -1,0 +1,177 @@
+# ProtectYou Insurance — Prioritized Architecture Decision Register
+# Phase 1 Deliverable: Nails down the exact key design decisions to finalize in Phase 2 (D6_ADRs).
+# Format standard for Phase 2 execution: Michael Nygard (Title, Status, Context, Decision, Alternatives Considered, Consequences).
+
+metadata:
+  phase: "Phase 1 -> Phase 2 Input"
+  total_planned_adrs: 8
+  minimum_required_by_rubric: 3
+  adr_multiplier_domains: ["APP", "INT"]
+
+adrs:
+  - id: "ADR-001"
+    filename: "docs/D6_ADRs/ADR-001-event-backbone.md"
+    title: "Event Backbone Selection, Topic Partitioning & Schema Governance"
+    priority: "P0-Critical"
+    status: "proposed"
+    decision_question: >
+      Which Azure-compatible event backbone should power ProtectYou's async claims workflow,
+      how are topics partitioned to absorb 500 concurrent CAT storm submissions (NFR-02) without
+      market_id hot-key bottlenecks, and how are event schemas governed?
+    options_to_evaluate:
+      - "Confluent Cloud on Azure (Managed Apache Kafka + Schema Registry + Private Link)"
+      - "Azure Event Hubs for Apache Kafka + Azure Schema Registry"
+      - "Azure Service Bus Premium + Azure Event Grid"
+      - "Self-Managed Apache Kafka (Strimzi) on AKS"
+    impacted_nfrs: ["NFR-01", "NFR-02", "NFR-04", "NFR-05", "NFR-06", "NFR-07"]
+    impacted_contexts: ["claims-intake", "claims-adjudication", "claims-ledger", "fraud-intelligence", "partner-ecosystem"]
+    impacted_rubric_indicators: ["INT-B2", "INT-S2", "INT-S4", "INT-G3", "INT-G4", "DAT-B2", "DAT-S2"]
+    human_challenge_focus: >
+      Challenge self-managed Kafka on AKS operational burden for 60 engineers vs. Event Hubs Kafka API gaps
+      vs. Confluent Cloud cost; verify partition key uses claim_id/fnol_id (not market_id alone) to avoid
+      6-partition storm bottlenecks.
+
+  - id: "ADR-002"
+    filename: "docs/D6_ADRs/ADR-002-bounded-contexts-team-topology.md"
+    title: "Bounded Context Decomposition (Macro vs. Micro vs. Right-Sized), Repo Topology, Saga Pattern & Core Tech Stack"
+    priority: "P0-Critical"
+    status: "proposed"
+    decision_question: >
+      How should ClaimsCore be decomposed across 60 engineers / 4 squads (Macro-domain vs. Micro-domain
+      vs. Right-sized domain) to avoid chatty microservice calls, should repositories follow Monorepo vs.
+      Context-Aligned Multi-Repo, which saga pattern coordinates FNOL-to-settlement, and which primary
+      runtime standardizes delivery?
+    options_to_evaluate:
+      - "Right-Sized Domain (5 Bounded Contexts across 4 Squads, 8-10 deployable units) + Context-Aligned Multi-Repo (5 context repos + 1 contracts/GitOps repo) + Hybrid Saga + Standardized JVM/Spring Boot 3 (+ Python ML)"
+      - "Micro-Domain / Fine-Grained Nano-Services (15+ independent services & 15+ repos across 4 squads)"
+      - "Macro-Domain / Modular Monolith on AKS (single deployable unit + strict Monorepo)"
+    impacted_nfrs: ["NFR-01", "NFR-02", "NFR-03", "NFR-05"]
+    impacted_contexts: ["claims-intake", "claims-adjudication", "claims-ledger", "fraud-intelligence", "partner-ecosystem"]
+    impacted_rubric_indicators: ["APP-B1", "APP-S1", "APP-S2", "APP-S4", "APP-G1", "APP-G4", "INT-G3", "BIZ-G1"]
+    human_challenge_focus: >
+      Challenge Macro vs. Micro vs. Right-Sized domain boundaries to prevent chatty east-west RPCs;
+      debate Context-Aligned Multi-Repo (physical boundary + SOX CODEOWNERS per context) vs. Monorepo
+      (atomic PRs + ArchUnit enforcement); verify INDEMNITY/ALAE split and human-attributed denials
+      (PER-03-Claims-Adjuster).
+
+  - id: "ADR-003"
+    filename: "docs/D6_ADRs/ADR-003-policymaster-integration.md"
+    title: "PolicyMaster Mainframe Integration & Bitemporal Date-of-Loss ACL Pattern"
+    priority: "P0-Critical"
+    status: "proposed"
+    decision_question: >
+      How should ProtectYou verify coverage and billing status against PolicyMaster (COBOL mainframe)
+      as of exact LossEvent.date_of_loss while meeting <=200ms P95 reads (NFR-03) and isolating
+      mainframe MIPS from 500 concurrent storm bursts (NFR-02)?
+    options_to_evaluate:
+      - "Event-Driven Hybrid ACL (CDC/ETL bridge -> Kafka -> Azure-local bitemporal PolicySnapshot + circuit-broken same-day fallback)"
+      - "Synchronous Real-Time Mainframe Adapter over ExpressRoute (CICS/IMS Gateway on every FNOL)"
+      - "Pure Nightly Batch ETL Replication (status quo latency)"
+    impacted_nfrs: ["NFR-01", "NFR-02", "NFR-03"]
+    impacted_contexts: ["claims-intake", "claims-adjudication"]
+    impacted_rubric_indicators: ["INT-S6", "INT-G5", "INT-G6", "BIZ-G1"]
+    human_challenge_focus: >
+      Validate handling of same-day policy inception lag (POLICY_NOT_FOUND_IN_SNAPSHOT fallback) and
+      retroactive endorsements using valid_time + system_time bitemporality.
+
+  - id: "ADR-004"
+    filename: "docs/D6_ADRs/ADR-004-polyglot-persistence-event-sourcing.md"
+    title: "Polyglot Persistence, Partitioning/Sharding Keys, market_id Segregation, CQRS & Event-Sourced Audit Log"
+    priority: "P0-Critical"
+    status: "proposed"
+    decision_question: >
+      Which operational databases and partitioning/sharding strategies support NFR-02 CAT writes and
+      6-market data segregation (market_id), where does CQRS apply (NFR-03 <=200ms), and how does
+      event sourcing integrate with the immutable 10-year audit log (NFR-07) and INDEMNITY/ALAE ledger?
+    options_to_evaluate:
+      - "Polyglot PostgreSQL Flexible Server (range+hash partitioned by market_id/submitted_month/claim_id + RLS) + Event-Sourced Audit Stream & CQRS Read Views in claims-adjudication + Strict ACID Append-Only Ledger + Redis Enterprise + ADLS Gen2/Blob WORM"
+      - "Azure Cosmos DB (NoSQL) for all operational claims + Change Feed"
+      - "Pure Single Shared SQL Server / Azure SQL Database across all contexts"
+    impacted_nfrs: ["NFR-02", "NFR-03", "NFR-04", "NFR-07", "NFR-08"]
+    impacted_contexts: ["claims-intake", "claims-adjudication", "claims-ledger", "fraud-intelligence", "partner-ecosystem"]
+    impacted_rubric_indicators: ["APP-G2", "DAT-B1", "DAT-B5", "DAT-S1", "DAT-S3", "DAT-G4", "DAT-G5", "INT-G2"]
+    human_challenge_focus: >
+      Verify CQRS is scoped where read/write asymmetry justifies eventual consistency (claims-adjudication),
+      while claims-ledger remains strictly ACID without stale balance reads; challenge 6-DB-per-market cost vs.
+      logical market_id partitioning + Row-Level Security.
+
+  - id: "ADR-005"
+    filename: "docs/D6_ADRs/ADR-005-gdpr-erasure-immutable-log.md"
+    title: "GDPR Subject Erasure in Immutable Event Logs & 10-Year Financial/Audit Retention"
+    priority: "P0-Critical"
+    status: "proposed"
+    decision_question: >
+      How should ProtectYou fulfill GDPR-equivalent right-to-erasure across immutable Kafka topics,
+      event-sourced audit streams, and 10-year WORM archives (NFR-07) while maintaining field-level PII
+      encryption (NFR-08), active legal holds, and SOX ledger completeness?
+    options_to_evaluate:
+      - "Operationalized Crypto-Shredding (Azure Key Vault Managed HSM KEK + per-subject AES-256-GCM DEK + SubjectErased cache invalidation + Legal Hold gate + zero plaintext PII in headers/DLQs)"
+      - "Kafka Log Compaction with Tombstone Records Only"
+      - "Rewriting Historical Kafka Topics & Re-archiving Blob Snapshots"
+    impacted_nfrs: ["NFR-05", "NFR-07", "NFR-08"]
+    impacted_contexts: ["claims-intake", "claims-adjudication", "claims-ledger", "fraud-intelligence", "partner-ecosystem"]
+    impacted_rubric_indicators: ["SEC-B4", "SEC-S3", "SEC-G3", "DAT-S5", "DAT-G5"]
+    human_challenge_focus: >
+      Verify bounded-TTL DEK cache eviction latency vs. GDPR SLA, separation of non-PII financial ledger
+      rows (INDEMNITY/ALAE) from encrypted PII, and legal_hold_flag override for JRN-04/JRN-05.
+
+  - id: "ADR-006"
+    filename: "docs/D6_ADRs/ADR-006-realtime-fraud-scoring.md"
+    title: "Real-Time Fraud Scoring Architecture (<= 300ms SLA) & Build-vs-SaaS Evaluation"
+    priority: "P1-High"
+    status: "proposed"
+    decision_question: >
+      How should ProtectYou execute ML fraud scoring within <= 300ms on the adjudication path (NFR-06)
+      under 500 concurrent CAT bursts (NFR-02), and should inference run in-house on Azure or invoke
+      a 3rd-party SaaS fraud vendor?
+    options_to_evaluate:
+      - "In-Cluster AKS ML Inference (ONNX Runtime) + Deterministic Rules Overlay + Redis Enterprise Online Feature Store + Async Ring Detection (with optional async 3rd-party consortium enrichment)"
+      - "Azure Machine Learning (AML) Managed Online Endpoints behind Private Link"
+      - "Synchronous External 3rd-Party SaaS Fraud API on the FNOL Adjudication Path"
+    impacted_nfrs: ["NFR-01", "NFR-02", "NFR-06", "NFR-08"]
+    impacted_contexts: ["fraud-intelligence", "claims-adjudication", "claims-intake"]
+    impacted_rubric_indicators: ["DAT-B4", "DAT-S4", "DAT-G2", "INT-B3", "INT-G5", "BIZ-S3"]
+    human_challenge_focus: >
+      Challenge Day-1 cold-start ML label quality (why rules overlay is required initially) and ensure
+      280ms timeout circuit breaker degrades gracefully to manual/async review without dropping FNOLs.
+
+  - id: "ADR-007"
+    filename: "docs/D6_ADRs/ADR-007-strangler-fig-migration.md"
+    title: "Strangler-Fig Migration, Pilot Scope & 6-Market 18-Month Rollout Strategy"
+    priority: "P0-Critical"
+    status: "proposed"
+    decision_question: >
+      How should ProtectYou migrate ~850,000 claims/year off ClaimsCore within 18 months with zero
+      big-bang cutover risk—specifically deciding between market-by-market waves vs. policy-tranche/canary
+      rollout, open-claim coexistence, and explicit Go/No-Go gates?
+    options_to_evaluate:
+      - "Strangler-Fig + Market-by-Market Waves + New-FNOL-First Pilot (MKT-01 Motor STP first; in-flight legacy claims drain in ClaimsCore; echo-suppressed bidirectional ACL)"
+      - "Big-Bang Cutover at Month 18 across all 6 markets and LOBs"
+      - "All-6-Markets Simultaneous Policy-Tranche Canary Rollout with Bulk Open-Claim Migration"
+    impacted_nfrs: ["NFR-01", "NFR-04", "NFR-07"]
+    impacted_contexts: ["claims-intake", "claims-adjudication", "claims-ledger", "partner-ecosystem"]
+    impacted_rubric_indicators: ["APP-B3", "APP-S5", "APP-G5", "BIZ-G3"]
+    human_challenge_focus: >
+      Challenge open-claim bulk migration risk vs. natural drain, echo-suppression correlation headers in
+      claimscore-strangler-acl, and SOX migration completeness (IPE) Go/No-Go thresholds.
+
+  - id: "ADR-008"
+    filename: "docs/D6_ADRs/ADR-008-aks-dr-topology.md"
+    title: "Azure Compute, Hub-Spoke Zero-Trust Network, Observability Stack & NFR-04 DR Topology"
+    priority: "P0-Critical"
+    status: "proposed"
+    decision_question: >
+      Which Azure compute, network segmentation, observability, and disaster recovery topology satisfies
+      NFR-04 (RTO <= 4h, RPO <= 1h single-region failover), NFR-05 (zero-trust), and FinOps discipline
+      for 4 squads within an 18-month delivery window?
+    options_to_evaluate:
+      - "Hub-Spoke VNet + Multi-AZ AKS (System + User + Spot Async Pools) + Istio STRICT mTLS + OpenTelemetry/Azure Monitor/Prometheus/Sentinel + Active-Passive Paired-Region Warm-Standby DR"
+      - "Active-Active Multi-Region AKS across 2 Azure Regions (Cosmos multi-write)"
+      - "Azure Container Apps (ACA) / Azure Functions Serverless Compute"
+    impacted_nfrs: ["NFR-01", "NFR-02", "NFR-03", "NFR-04", "NFR-05", "NFR-06"]
+    impacted_contexts: ["cross-cutting-platform", "claims-intake", "claims-adjudication", "claims-ledger", "fraud-intelligence", "partner-ecosystem"]
+    impacted_rubric_indicators: ["INF-B1", "INF-B2", "INF-B3", "INF-B4", "INF-S1", "INF-S2", "INF-S3", "INF-G1", "INF-G2", "INF-G3", "SEC-S1", "SEC-G1"]
+    human_challenge_focus: >
+      Verify active-passive warm standby avoids active-active multi-region cost bloat while beating
+      RTO <= 4h / RPO <= 1h, and confirm ExpressRoute sizing + Spot pool exclusion of latency-critical
+      services (fnol-intake, fraud-scoring, claims-ledger).

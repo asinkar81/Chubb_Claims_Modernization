@@ -1,0 +1,106 @@
+%% C4 Level 2 (Container Diagram) — ProtectYou Modernised Claims Platform (Azure Target Concept)
+%% Maps 4 Squads -> 5 Bounded Contexts, Event Backbone, Enterprise Boundaries, Security & Observability Plane.
+flowchart TB
+    subgraph Edge["North-South Zero-Trust Edge (Azure)"]
+        AFD["Azure Front Door + WAF<br/>[Edge: Anycast TLS 1.3]"]
+        APIM["Azure API Management (APIM)<br/>[Container: API Gateway]<br/>OAuth2/OIDC, Rate Limits, Versioning, Read P95 SLI"]
+    end
+
+    subgraph AKS["Azure Kubernetes Service (AKS — 3 AZs + Istio STRICT mTLS)"]
+        subgraph SQ1["Squad 1: claims-intake (15 Eng)"]
+            FNOL["fnol-intake-service<br/>[Container: REST API + Outbox]"]
+            PMACL["policymaster-acl-service<br/>[Container: Bitemporal ACL]"]
+            DocSvc["document-service<br/>[Container: Doc API + DMS ACL]"]
+            StranglerACL["claimscore-strangler-acl<br/>[Container: 18-mo Bridge]"]
+        end
+
+        subgraph SQ2["Squad 2: claims-adjudication (15 Eng)"]
+            AdjCmd["claims-adjudication-command-service<br/>[Container: Lifecycle, Saga, STP 80/15/5]"]
+            AdjQuery["claims-query-projection-service<br/>[Container: CQRS Read API &lt;=200ms]"]
+        end
+
+        subgraph SQ3["Squad 3: claims-ledger (15 Eng)"]
+            LedgerSvc["claims-ledger-service<br/>[Container: INDEMNITY/ALAE Ledger & SOX]"]
+            PaySvc["claims-payment-disbursement-service<br/>[Container: Idempotent Payouts]"]
+        end
+
+        subgraph SQ4["Squad 4: fraud-intelligence & partner-ecosystem (15 Eng)"]
+            FraudSvc["fraud-scoring-service<br/>[Container: Sync Scoring &lt;=300ms]"]
+            FraudStream["fraud-feature-stream-processor<br/>[Container: Streaming Features & Rings]"]
+            PartnerACL["partner-gateway-acl-service<br/>[Container: Partner REST & SFTP ACL]"]
+        end
+    end
+
+    subgraph Event_Backbone["Event Backbone (Private Endpoint / SASL OAUTHBEARER)"]
+        Kafka["Kafka Backbone (ADR-001)<br/>[Container: Partitioned Topics + DLQs]"]
+        SchemaReg["Schema Registry<br/>[Container: BACKWARD_TRANSITIVE]"]
+    end
+
+    subgraph Data_Stores["Polyglot Data & Analytics Layer (Private Endpoints + CMK AES-256)"]
+        PGIntake[("PostgreSQL: claims_intake<br/>fnol, policy_snapshots, idempotency_keys")]
+        PGAdj[("PostgreSQL: claims_adjudication<br/>claim_event_stream, claim_read_view")]
+        PGLedger[("PostgreSQL: claims_ledger<br/>append-only ledger_entries, sox_recon")]
+        PGPartner[("PostgreSQL: partner_ecosystem<br/>partner_directory, dispatches")]
+        BlobWORM[("Azure Blob Storage (WORM)<br/>Docs & 10-Yr Archive (NFR-07)")]
+        Redis[("Azure Cache for Redis Enterprise<br/>CQRS Cache & Online Feature Store")]
+        Lakehouse[("ADLS Gen2 + Delta Lake<br/>Medallion Data Products + Purview")]
+    end
+
+    subgraph Platform_Security_Obs["Cross-Cutting Security & Observability Plane"]
+        KeyVault["Azure Key Vault Managed HSM<br/>KEK + Per-Subject DEK Crypto-Shredding"]
+        Observability["OpenTelemetry -> Azure Monitor,<br/>Managed Prometheus/Grafana & Sentinel SIEM"]
+    end
+
+    subgraph OnPrem_And_External["On-Premises (ExpressRoute) & External Enterprise"]
+        PolicyMaster["PolicyMaster (COBOL)"]
+        ClaimsCoreDMS["ClaimsCore & Legacy DMS"]
+        ERP["Enterprise ERP/GL & Payment Rails"]
+        CRM["Enterprise CRM & Notification Hub"]
+        Partners["Repairers, Legal & 6 Regulators"]
+    end
+
+    AFD -->|"TLS 1.3"| APIM
+    APIM -->|"mTLS (NFR-05)"| FNOL
+    APIM -->|"mTLS (NFR-03 &lt;=200ms)"| AdjQuery
+    APIM -->|"mTLS"| DocSvc
+    APIM -->|"mTLS"| PartnerACL
+
+    FNOL --> PGIntake
+    PMACL --> PGIntake
+    DocSvc --> BlobWORM
+    AdjCmd --> PGAdj
+    AdjQuery --> PGAdj
+    AdjQuery --> Redis
+    LedgerSvc --> PGLedger
+    FraudSvc --> Redis
+    FraudStream --> Redis
+    FraudStream --> Lakehouse
+    PartnerACL --> PGPartner
+
+    AdjCmd -->|"Sync gRPC (&lt;=280ms CB, NFR-06)"| FraudSvc
+    FNOL & AdjCmd & LedgerSvc & FraudStream & PartnerACL <-->|"Async Events (Zero PII Headers)"| Kafka
+    Kafka --- SchemaReg
+
+    PMACL <-->|"ExpressRoute (CDC/ETL + CB Fallback)"| PolicyMaster
+    StranglerACL <-->|"ExpressRoute (Echo-Suppressed)"| ClaimsCoreDMS
+    DocSvc -->|"ExpressRoute (Legacy Read)"| ClaimsCoreDMS
+    PaySvc -->|"Private/TLS Idempotent API"| ERP
+    LedgerSvc -->|"SOX Recon"| ERP
+    Kafka -->|"Status Events"| CRM
+    PartnerACL <-->|"OAuth2/mTLS & Transitional SFTP"| Partners
+
+    AKS -.->|"DEK Wrap/Unwrap & Shred (NFR-08)"| KeyVault
+    AKS & APIM & Kafka -.->|"OTel Traceparent + Sentinel KQL"| Observability
+
+    classDef sq1 fill:#ecfdf5,stroke:#047857,stroke-width:1.5px,color:#111827
+    classDef sq2 fill:#eff6ff,stroke:#1d4ed8,stroke-width:1.5px,color:#111827
+    classDef sq3 fill:#fef3c7,stroke:#b45309,stroke-width:1.5px,color:#111827
+    classDef sq4 fill:#f5f3ff,stroke:#6d28d9,stroke-width:1.5px,color:#111827
+    classDef store fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#111827
+    classDef sec fill:#fef2f2,stroke:#b91c1c,stroke-width:1.5px,color:#111827
+    class FNOL,PMACL,DocSvc,StranglerACL sq1
+    class AdjCmd,AdjQuery sq2
+    class LedgerSvc,PaySvc sq3
+    class FraudSvc,FraudStream,PartnerACL sq4
+    class PGIntake,PGAdj,PGLedger,PGPartner,BlobWORM,Redis,Lakehouse store
+    class KeyVault,Observability sec
