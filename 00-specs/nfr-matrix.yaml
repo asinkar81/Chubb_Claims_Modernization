@@ -1,6 +1,6 @@
 # ProtectYou Insurance — Binding Non-Functional Requirements Matrix
 # Single Source of Truth (SSOT) for NFR-01 through NFR-08
-# Baseline locked in Phase 0 prior to ADR-001..ADR-008 drafting.
+# Baseline locked in Phase 0 prior to ADR-001..ADR-007 drafting.
 
 metadata:
   initiative: "ProtectYou Insurance — Claims Modernisation Initiative"
@@ -36,7 +36,7 @@ nfrs:
       - "Decoupled async intake persistence + Transactional Outbox to Kafka/Event Hubs so downstream slowdowns or PolicyMaster batch windows never block FNOL acceptance"
       - "Circuit breakers & cached bitemporal PolicySnapshot read model isolating intake from PolicyMaster mainframe outages"
       - "Blue-green / rolling zero-downtime deployments for fortnightly release cycle"
-    target_adrs: ["ADR-001", "ADR-003", "ADR-007", "ADR-008"]
+    target_adrs: ["ADR-001", "ADR-003", "ADR-006", "ADR-007"]
     primary_deliverables: ["D1", "D2", "D4"]
     verification_method: "Synthetic multi-probe availability SLI monitoring + Chaos Engineering AZ failure & downstream dependency blackout drills"
 
@@ -59,7 +59,7 @@ nfrs:
       - "PostgreSQL connection pooling (PgBouncer) + hash/range partitioning on high-volume intake/claims tables"
       - "AKS HPA + Azure Spot/burst node pools for non-latency-sensitive async enrichment & batch workers"
       - "APIM rate-limiting policies differentiating human/digital channels vs bulk partner feeds"
-    target_adrs: ["ADR-001", "ADR-003", "ADR-004", "ADR-008"]
+    target_adrs: ["ADR-001", "ADR-003", "ADR-004", "ADR-007"]
     primary_deliverables: ["D1", "D2", "D4", "D5"]
     verification_method: "k6 / Azure Load Testing CAT-storm simulation (500 concurrent virtual users sustained for 30+ mins) in pre-prod CI/CD gate"
 
@@ -109,7 +109,7 @@ nfrs:
       - "Kafka / Event Hubs geo-metadata & schema registry replication + deterministic topic offset recovery"
       - "GitOps Terraform/Bicep automated environment promotion + DNS/Front Door cutover runbooks"
       - "Annual/semi-annual Chaos Engineering & DORA-aligned DR failover exercises"
-    target_adrs: ["ADR-004", "ADR-008"]
+    target_adrs: ["ADR-004", "ADR-007"]
     primary_deliverables: ["D4", "D5"]
     verification_method: "Automated quarterly/annual GameDay chaos failover test measuring time-to-healthy-API (<= 4h) and transaction/event loss (<= 1h)"
 
@@ -134,7 +134,7 @@ nfrs:
       - "Service mesh (Istio / Linkerd / AKS Istio add-on) enforcing STRICT mTLS with short-lived SPIFFE/workload certificates"
       - "Microsoft Entra ID Workload Identity + OAuth2/OIDC scoped claims & fine-grained RBAC/ABAC (internal adjusters, services, partner APIs)"
       - "Kafka SASL/OAUTHBEARER + ACLs per topic and consumer group"
-    target_adrs: ["ADR-001", "ADR-002", "ADR-008"]
+    target_adrs: ["ADR-001", "ADR-002", "ADR-007"]
     primary_deliverables: ["D2", "D3", "D4"]
     verification_method: "OPA/Azure Policy compliance checks + automated penetration/policy tests verifying strict mTLS rejection of plaintext/unsigned requests"
 
@@ -161,7 +161,7 @@ nfrs:
       - "In-cluster ONNX Runtime / co-located AKS inference pods (avoiding cold-start serverless latency or cross-region model API hops)"
       - "Circuit breaker + deterministic fallback rule set ensuring intake/adjudication resilience if scoring exceeds 280ms"
       - "Dual-path pipeline: real-time online scoring (<300ms) + async deep-graph/network-ring re-scoring via Kafka"
-    target_adrs: ["ADR-001", "ADR-006"]
+    target_adrs: ["ADR-001", "ADR-005"]
     primary_deliverables: ["D1", "D2", "D5"]
     verification_method: "Dedicated fraud scoring latency benchmark under 500 concurrent FNOL burst + model inference profiling in CI"
 
@@ -184,7 +184,7 @@ nfrs:
       - "Tiered 10-year retention: Hot operational DB (0-2 yrs) -> Cool/Parquet Lakehouse (2-5 yrs) -> Azure Blob Archive with time-based WORM immutability lock (5-10+ yrs)"
       - "Operationalized Crypto-Shredding separating PII blocks (encrypted with per-subject DEK) from non-PII financial ledger & audit metadata so GDPR erasure preserves financial/audit immutability"
       - "Legal Hold flag override preventing DEK destruction or purge during active litigation/tail claims"
-    target_adrs: ["ADR-004", "ADR-005"]
+    target_adrs: ["ADR-001", "ADR-004"]
     primary_deliverables: ["D3", "D5"]
     verification_method: "WORM policy verification, hash-chain integrity check, and simulated GDPR erasure + SOX ledger reconciliation audit"
 
@@ -210,7 +210,7 @@ nfrs:
       - "Bounded-TTL local DEK cache in authorized consumers + event-driven `SubjectErased` cache invalidation"
       - "Sensitive fields (national ID, medical narrative, bank IBAN/account, third-party injury details) stored as encrypted ciphertext blobs with deterministic blind indexes only where lookup is required"
       - "Zero plaintext PII in application logs, Kafka message keys/headers, or DLQs (tokenized `subject_id` / `claim_id` only)"
-    target_adrs: ["ADR-004", "ADR-005"]
+    target_adrs: ["ADR-001", "ADR-004"]
     primary_deliverables: ["D2", "D3", "D5"]
     verification_method: "Automated payload inspection in CI/staging verifying ciphertext persistence, TLS 1.3 cipher suite scan, and Key Vault access audit"
 
@@ -219,12 +219,12 @@ open_ambiguities_to_lock:
     related_nfr: "NFR-02"
     question: "Does '500 concurrent claim submissions' represent 500 simultaneous open client requests (e.g., ~500-1,000 req/s peak burst) or 500 submissions/minute?"
     proposed_baseline_resolution: "Design for the stricter interpretation: 500 simultaneous in-flight FNOL submissions (~500+ req/s sustained intake burst during CAT storm events), ensuring generous headroom over ~2,329 avg daily claims."
-    lock_in_adr: "ADR-001, ADR-008"
+    lock_in_adr: "ADR-001, ADR-007"
   - id: "AMB-02"
     related_nfr: "NFR-04"
     question: "NFR-04 specifies 'Single-region failover target' while ProtectYou operates across 6 regional markets."
     proposed_baseline_resolution: "Clarify primary Azure region (3 Availability Zones for local HA) + Azure paired-region DR failover (meeting RTO <= 4h, RPO <= 1h) within the same overarching geopolitical/regulatory boundary unless a specific market legally mandates in-country residency (to be explicitly stated in `00-specs/market-assumptions.md`)."
-    lock_in_adr: "ADR-008"
+    lock_in_adr: "ADR-007"
   - id: "AMB-03"
     related_nfr: "NFR-03, NFR-06"
     question: "Does NFR-03 (<= 200ms P95 read) apply to PolicyMaster lookups and document retrieval?"

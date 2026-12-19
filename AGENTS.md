@@ -14,19 +14,21 @@ Work progresses strictly through gated phases. **Do not skip ahead.**
 | :--- | :--- | :--- |
 | **Phase 0: Grounding (Freeze Requirements)** *(Current Baseline)* | `AGENTS.md`, `00-specs/nfr-matrix.yaml`, `00-specs/rubric-checklist.yaml`, `00-specs/bounded-contexts.yaml`, `00-specs/personas-and-journeys.yaml` | Human review & `[baseline]` Git commit of frozen specs |
 | **Phase 1: Current State, Target Concept & ADR Identification** | `00-specs/market-assumptions.md`, Current-State C4 diagram (`diagrams/src/c4-current-state.mmd`), Proposed Target-State C4 L1/L2 diagrams (`diagrams/src/c4-l1-system-context.mmd`, `diagrams/src/c4-l2-containers.mmd`), and ADR Register (`00-specs/adr-register.yaml` listing required key design decisions) | Human sign-off on current-state baseline, target architecture direction, and the prioritized list of ADRs to decide |
-| **Phase 2: ADR Finalization (`D6_ADRs`)** | `docs/D6_ADRs/ADR-001`..`ADR-008` in Michael Nygard format + human challenges logged in `docs/D7_AIJournal/D7_AIWorkingJournal.md` | All ADRs complete with alternatives, trade-offs, and human-challenge sign-off in `D7` |
-| **Phase 3A: `D1` Architecture Overview** | `docs/D1_ArchitectureOverview/D1_ArchitectureOverview.md` (synthesized from Phase 1 C4 baselines and Phase 2 finalized ADRs) | `D1` reviewed as the cohesive anchor narrative before downstream deliverables |
+| **Phase 2: ADR Finalization (`D6_ADRs`)** | `docs/D6_ADRs/ADR-001`..`ADR-007` in Michael Nygard format + human challenges logged in `docs/D7_AIJournal/D7_AIWorkingJournal.md` | All ADRs complete with alternatives, trade-offs, and human-challenge sign-off in `D7` |
+| **Phase 3A: `D1` Architecture Overview** | `docs/D1_ArchitectureOverview/D1_ArchitectureOverview.md` (including a TOGAF-style `Architecture Principles & Guidelines` section covering PII crypto-shredding direction and AKS vs. Serverless compute decision guidelines, synthesized from Phase 1 C4 baselines and Phase 2 finalized ADRs) | `D1` reviewed as the cohesive anchor narrative before downstream deliverables |
 | **Phase 3B: Downstream Deliverables (`D2`–`D5`)** | `docs/D2_IntegrationBlueprint`, `docs/D3_SecurityArchitecture`, `docs/D4_InfrastructureDesign`, `docs/D5_DataArchitecture` (one deliverable per clean session) | All `D2`–`D5` drafts aligned with `D1`, `00-specs/`, and `D6_ADRs` |
 | **Phase 3C: Detailed Contracts, Visuals & Artifacts** | `00-specs/topic-registry.yaml`, `contracts/openapi-claims-v1.yaml`, `contracts/asyncapi-events-v1.yaml`, `contracts/schemas/*`, detailed `.mmd` diagrams (`domain-model-cardinality.mmd` showing bounded context boundaries + ACORD entity parent-child cardinality, sequence, hub-spoke, STRIDE DFD, fraud pipeline), `iac-reference/*`, `finops_model.xlsx`, `nfr_data_traceability.xlsx` | Schemas validate; all Mermaid diagrams render cleanly, pair with text tables, and embed into `D1`–`D5`; Azure SKUs verified |
 | **Phase 4: Shadow ArchEval & Release Package** | `scripts/verify_submission.py`, PDFs, `docs/D7_AIJournal/D7_AIWorkingJournal.md`, `README.txt`, submission ZIP | Zero `< 50%` domains; overall `>= 70%` (targeting Gold `>= 85%`); all PDFs have selectable text |
 
-**Hard Rule:** Never draft `D1`–`D5` deliverable prose until Phase 0 (`00-specs/`), Phase 1 (Current/Target C4 + ADR Register), and Phase 2 (`docs/D6_ADRs/` finalization) are locked. Always bring `D1` (`Phase 3A`) to life first before `D2`–`D5` (`Phase 3B`) and detailed contracts/domain visuals (`Phase 3C`).
+**Continuous Drafting vs. Phase Finalization Rule:**
+- **Continuous Capture (Anti-Compaction):** As architectural principles, trade-offs, scope boundaries, and design debates emerge during Phases 1 and 2, immediately record them as `[WORKING DRAFT — Seed]` sections in `docs/D1_ArchitectureOverview`–`docs/D5_DataArchitecture` and `docs/D7_AIJournal/D7_AIWorkingJournal.md` so no nuance is lost during conversation compaction.
+- **Phase-Gated Finalization:** Never finalize `D1`–`D5` prose ahead of phase order. Always finalize `00-specs/` (`Phase 0`), Current/Target C4 + ADR Register (`Phase 1`), and `docs/D6_ADRs/ADR-001`–`ADR-007` (`Phase 2`) first; then bring `D1` (`Phase 3A`) to full finalized life before `D2`–`D5` (`Phase 3B`) and detailed contracts/visuals (`Phase 3C`). Zero `[WORKING DRAFT]` tags may survive into Phase 4 packaging.
 
 ---
 
 ## 2. Single Source of Truth (SSOT) Rules
 
-1. **Read First:** Before drafting any ADR, contract, diagram, or deliverable section, read the relevant files in `00-specs/` (`nfr-matrix.yaml`, `bounded-contexts.yaml`, `personas-and-journeys.yaml`, `rubric-checklist.yaml`, and once created: `market-assumptions.md`, `adr-register.yaml`, `topic-registry.yaml`) and `docs/D6_ADRs/`.
+1. **Read First & Pre-ADR Verification Gate:** Before drafting any ADR, contract, diagram, or deliverable section, read the relevant files in `00-specs/` (`nfr-matrix.yaml`, `bounded-contexts.yaml`, `personas-and-journeys.yaml`, `rubric-checklist.yaml`, `market-assumptions.md`, `adr-register.yaml`, and once created: `topic-registry.yaml`), `docs/D6_ADRs/`, `docs/D7_AIJournal/D7_AIWorkingJournal.md`, and any existing `[WORKING DRAFT — Seed]` sections in `docs/D1`–`D5`. When authoring an ADR in Phase 2, explicitly verify that **every** `options_to_evaluate` item, `impacted_nfrs`, and `human_challenge_focus` requirement in `00-specs/adr-register.yaml` is addressed before marking the ADR complete.
 2. **No Invented Identifiers:** Never invent bounded context names, microservice names, squad owners, persona IDs, journey IDs, Kafka topic names, financial ledger enums, or Azure SKUs that are not registered in `00-specs/`. If a new entity is required, register it in `00-specs/` first and record the rationale.
 3. **NFR & Persona/Journey Traceability:** Every architectural claim addressing availability, throughput, latency, DR, security, retention, or privacy MUST cite its exact NFR ID (`NFR-01` through `NFR-08`) matching `00-specs/nfr-matrix.yaml`. Every user-facing workflow, RBAC policy, API contract, or sequence diagram MUST reference the registered readable persona IDs (`PER-01-Claimant` .. `PER-07-Finance-Compliance-Regulator`) and journey IDs (`JRN-01-STP-Claims-Intake` .. `JRN-06-GDPR-Erasure-Retention`) in `00-specs/personas-and-journeys.yaml`.
 4. **Immutable Scenario Facts:** Never alter baseline facts:
@@ -50,7 +52,7 @@ Work progresses strictly through gated phases. **Do not skip ahead.**
 6. **SFIA 9 Level 4/5 Depth:** Write with artifact-level solution accountability (exact APIs, schemas, partition keys, latency budgets, circuit-breaker thresholds, KQL rules, Terraform module boundaries)—not abstract executive prose.
 7. **Automated Anti-Slop Gate (`scripts/verify_submission.py`):** Before packaging `dist/`, `verify_submission.py` MUST enforce:
    - Flag any bare occurrence of banned adjectives/verbs lacking a number, unit, or protocol in the same sentence.
-   - Fail the build if any unresolved placeholder (`TBD`, `TODO`, `[INSERT]`, `[VERIFY`, `[UNVERIFIED]`) survives into `dist/`.
+   - Fail the build if any unresolved placeholder (`TBD`, `TODO`, `[INSERT]`, `[VERIFY`, `[UNVERIFIED]`, `[WORKING DRAFT`) survives into `dist/`.
    - Reject any `NFR-xx`, `PER-xx-*`, `JRN-xx-*`, bounded context, microservice, ledger enum, or Kafka topic in `D1`–`D6` not declared in `00-specs/`.
 
 ---
@@ -68,7 +70,7 @@ Work progresses strictly through gated phases. **Do not skip ahead.**
 
 ## 5. `D7` AI Working Journal & Git Conventions
 
-1. **Mandatory D7 Pause:** After generating any ADR (`ADR-001`..`ADR-008`) or deliverable (`D1`–`D5`), pause and append a structured log stub to `docs/D7_AIJournal/D7_AIWorkingJournal.md` capturing:
+1. **Mandatory D7 Pause:** After generating any ADR (`ADR-001`..`ADR-007`) or deliverable (`D1`–`D5`), pause and append a structured log stub to `docs/D7_AIJournal/D7_AIWorkingJournal.md` capturing:
    - Prompt / Task Objective
    - Summary of AI Output
    - Accepted As-Is
@@ -94,7 +96,7 @@ LASTNAME_FIRSTNAME_SolutionArchitect_CECI_THA.zip
 ├── D3_SecurityArchitecture/   # PDF/DOCX — SEC (Mandatory)
 ├── D4_InfrastructureDesign/   # PDF/DOCX (+ optional XLSX FinOps) — INF (Mandatory)
 ├── D5_DataArchitecture/       # PDF/DOCX (+ optional XLSX traceability) — DAT (Mandatory)
-├── D6_ADRs/                   # PDF/DOCX (min 3 ADRs; target ADR-001..ADR-008) — APP, INT multiplier (Mandatory)
+├── D6_ADRs/                   # PDF/DOCX (min 3 ADRs; target ADR-001..ADR-007) — APP, INT multiplier (Mandatory)
 ├── D7_AIJournal/              # Markdown or PDF — BIZ (Mandatory)
 └── README.txt                 # Reviewer orientation & NFR quick-index
 ```

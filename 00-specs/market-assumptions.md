@@ -9,7 +9,7 @@
 
 `[ASSUMPTION: ProtectYou operates across 6 regional markets (MKT-01 through MKT-06) within a unified overarching privacy regime modeled on GDPR/EU-DORA principles, while maintaining distinct local insurance statutory reporting, language/currency formats, and motor/property mix. Country names are intentionally abstracted as MKT-01..MKT-06 rather than invented.]`
 
-| Market ID | Est. Annual Claims | Motor / Property Split | CAT Storm Exposure | Regulatory & Local Nuance `[ASSUMPTION]` | Wave / Pilot Role (`ADR-007`) |
+| Market ID | Est. Annual Claims | Motor / Property Split | CAT Storm Exposure | Regulatory & Local Nuance `[ASSUMPTION]` | Wave / Pilot Role (`ADR-006`) |
 | :--- | :---: | :---: | :--- | :--- | :--- |
 | **`MKT-01`** | ~120,000 (14%) | 75% Motor / 25% Property | Low–Moderate | Standard GDPR-equivalent privacy; 10-yr statutory retention; single currency; mature repairer API readiness. | **Wave 1 Pilot Market** (New Motor STP FNOLs first) |
 | **`MKT-02`** | ~210,000 (25%) | 65% Motor / 35% Property | High (Coastal/Storm) | Strict local-language statutory notices; high CAT burst concurrency (`NFR-02`); 10-yr WORM audit. | Wave 2 (High-volume stress validation) |
@@ -55,3 +55,11 @@
 ## 5. Single-Region Failover & Data Residency (`AMB-02` Resolution for `NFR-04`)
 
 - `[ASSUMPTION: All 6 regional markets reside within a single overarching geopolitical/regulatory boundary (e.g., EU/EEA or single regional Azure geography), allowing primary 3-Availability-Zone deployment in Azure Primary Region + active-passive failover to its Azure Paired Region within the same geography (RTO <= 4h, RPO <= 1h per NFR-04) without violating cross-border data residency mandates.]`
+
+---
+
+## 6. Enterprise Platform Shared-Tenancy & Compute Assumptions (`ADR-001`, `ADR-007`)
+
+- **Shared Enterprise Platform Team:** `[ASSUMPTION: ProtectYou operates an Enterprise Platform Engineering team providing a shared Azure Landing Zone, shared multi-tenant AKS cluster control plane, and shared Enterprise Kafka backbone across business units. ProtectYou's 4 Claims squads consume these as shared platform services rather than maintaining bespoke control planes or raw Kafka brokers.]`
+- **Cost vs. CAT-Storm Capacity Trade-Off (`NFR-02`, `NFR-05`):** `[ASSUMPTION: Shared-tenant AKS and Kafka drastically reduce fixed control-plane and base cluster costs, at the compromise of noisy-neighbor contention risk during 500-concurrent CAT bursts (NFR-02). Claims workloads mitigate this via dedicated namespace isolation, Istio STRICT mTLS + NetworkPolicies (NFR-05), earmarked minimum-capacity AKS node pools for latency-critical services (fnol-intake, claims-adjudication, claims-ledger, fraud-scoring), and Kafka client throughput quotas.]`
+- **Serverless Offloading Scope:** `[ASSUMPTION: Non-latency-critical async/event/SFTP/batch workloads (e.g., legacy SFTP file ingestion, async document post-processing, SOX daily batch reconciliation) are candidates for lighter serverless compute (Azure Container Apps / Azure Functions) or AKS Spot pools rather than paying 24/7 dedicated AKS node costs.]`

@@ -294,7 +294,7 @@ bounded_contexts:
     primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-02-CAT-Storm-Intake", "JRN-03-Adjuster-Adjudication", "JRN-05-Litigation-Recovery"]
 
 cross_cutting_platform_capabilities:
-  owner_model: "Shared Platform & Security Guild across the 4 squads (Azure Landing Zone + Managed Services)"
+  owner_model: "Enterprise Platform Engineering team (shared multi-tenant Azure Landing Zone, shared AKS control plane & shared Enterprise Kafka cluster) + Cross-Squad Platform/Security Guild (earmarked Claims quotas/pools)"
   components:
     - name: "Azure API Management (APIM)"
       role: "North-south ingress, OAuth2/OIDC JWT validation, rate limiting, API versioning & deprecation headers, NFR-03 P95 telemetry."
