@@ -1,6 +1,6 @@
 # ADR-001: Event Backbone Selection, Topic Partitioning, Zero-PII Envelopes & Schema Governance
 
-- **Status:** Proposed *(Phase 2 Draft — Pending Human Review & `D7` Sign-Off)*
+- **Status:** Accepted *(Phase 2 Human Sign-Off Complete — 2026-12-20)*
 - **Date:** 2026-12-19
 - **Priority:** `P0-Critical`
 - **Impacted NFRs:** `NFR-01-Availability-99.9`, `NFR-02-Throughput-500-Concurrent`, `NFR-04-DR-RTO4h-RPO1h`, `NFR-05-Zero-Trust-Security`, `NFR-06-Fraud-Latency-300ms`, `NFR-07-Retention-10yr-Audit`, `NFR-08-PII-Field-Encryption`

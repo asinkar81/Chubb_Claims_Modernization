@@ -7,7 +7,7 @@
 
 ## 1. Zero-Trust & Shared-Tenancy Microsegmentation Seeds (`NFR-05-Zero-Trust-Security`, `ADR-007`)
 - `[WORKING DRAFT]`: Azure Front Door WAF + APIM JWT validation (`Entra ID` / `Entra External ID`) + Hub-Spoke VNet with Azure Firewall, NSGs, and Private Endpoints for all PaaS stores (zero public DB/Kafka/Key Vault endpoints).
-- `[WORKING DRAFT — Shared Enterprise AKS & Kafka Isolation]`: Namespace isolation per bounded context (`claims-intake`, `claims-adjudication`, `claims-ledger`, `fraud-intelligence`, `partner-ecosystem`), Calico/Cilium `NetworkPolicies`, `Istio STRICT mTLS` with workload SPIFFE identities, Kafka `SASL_OAUTHBEARER` (Entra Workload Identity) over Private Link + TLS 1.3 with per-context topic ACLs, tokenized `actor_id` attribution in event envelopes (`NFR-07-Retention-10yr-Audit`), and stricter SOX repo `CODEOWNERS` / pipeline gates on `claims-ledger` (`Squad 3`).
+- `[WORKING DRAFT — Shared Enterprise AKS & Kafka Isolation]`: Namespace isolation per bounded context (`claims-intake`, `claims-adjudication`, `claims-ledger`, `fraud-intelligence`, `partner-ecosystem`), Calico/Cilium `NetworkPolicies`, `Istio STRICT mTLS` with workload SPIFFE identities, Kafka `SASL_OAUTHBEARER` (Entra Workload Identity) over Private Link + TLS 1.3 with per-context topic ACLs, tokenized `actor_id` attribution in event envelopes (`NFR-07-Retention-10yr-Audit`), and heightened SOX repo `CODEOWNERS` (2+ approvers incl. Finance/SOX peer) isolated to the `claims-ledger` context repository (`Squad 3`, `ADR-002`).
 
 ---
 

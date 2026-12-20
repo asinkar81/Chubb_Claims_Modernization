@@ -11,7 +11,7 @@ team_topology:
     nano-services without excessive cognitive load, distributed-monolith coupling, and CI/CD drag.
     Architecture locks 5 domain bounded contexts mapped cleanly to 4 squads (each squad owns 1-2
     cohesive deployable services + explicit Anti-Corruption Layers), keeping deployment unit count
-    proportional to squad capacity (8-10 deployable units max including transitional ACLs).
+    proportional to squad capacity (10 permanent + 1 transitional strangler ACL = 11 deployable units max during migration).
   squads:
     - id: "squad-1"
       name: "Intake, Policy & Documents Squad"

@@ -13,7 +13,7 @@ adrs:
     filename: "docs/D6_ADRs/ADR-001-event-backbone.md"
     title: "Event Backbone Selection, Topic Partitioning, Zero-PII Envelopes & Schema Governance"
     priority: "P0-Critical"
-    status: "proposed"
+    status: "accepted"
     decision_question: >
       Which Azure-compatible event backbone should power ProtectYou's async claims workflow,
       how are topics partitioned to absorb 500 concurrent CAT storm submissions (NFR-02-Throughput-500-Concurrent) without
@@ -38,7 +38,7 @@ adrs:
     filename: "docs/D6_ADRs/ADR-002-bounded-contexts-team-topology.md"
     title: "Bounded Context Decomposition (Macro vs. Micro vs. Right-Sized), Repo Topology, Saga Pattern & Core Tech Stack"
     priority: "P0-Critical"
-    status: "proposed"
+    status: "accepted"
     decision_question: >
       How should ClaimsCore be decomposed across 60 engineers / 4 squads (Macro-domain vs. Micro-domain
       vs. Right-sized domain) to avoid chatty microservice calls, should repositories follow Monorepo vs.
@@ -46,7 +46,7 @@ adrs:
       read-your-own-writes, compensations) coordinate FNOL-to-settlement, and which primary runtime
       standardizes delivery?
     options_to_evaluate:
-      - "Right-Sized Domain (5 Bounded Contexts across 4 Squads, 8-10 deployable units) + Context-Aligned Multi-Repo (5 context repos + 1 contracts/GitOps repo) + Hybrid Saga + Standardized JVM/Spring Boot 3 (+ Python ML)"
+      - "Right-Sized Domain (5 Bounded Contexts across 4 Squads, 10 permanent + 1 transitional = 11 deployable units) + Context-Aligned Multi-Repo (5 context repos + 1 contracts/GitOps repo) + Hybrid Saga + Standardized JVM/Spring Boot 3 (+ Python ML)"
       - "Micro-Domain / Fine-Grained Nano-Services (15+ independent services & 15+ repos across 4 squads)"
       - "Macro-Domain / Modular Monolith on AKS (single deployable unit + strict Monorepo)"
     impacted_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-03-Read-Latency-200ms", "NFR-05-Zero-Trust-Security"]
