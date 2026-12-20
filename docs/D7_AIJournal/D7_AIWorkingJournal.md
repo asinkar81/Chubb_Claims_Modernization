@@ -10,7 +10,7 @@
 | Phase | Entry | Topic | Key Human Override / Challenge | Artifacts Updated |
 | :--- | :--- | :--- | :--- | :--- |
 | **Phase 0** | `D7-01` | Personas, Journeys & Readable IDs | Added `PER-*` / `JRN-*` lens; rejected opaque codes (`PER-01`, `JRN-03`) in favor of self-documenting IDs (`PER-01-Claimant`, `JRN-01-STP-Claims-Intake`). | `00-specs/personas-and-journeys.yaml`, `AGENTS.md`, `00-specs/bounded-contexts.yaml`, `00-specs/rubric-checklist.yaml` |
-| **Phase 0** | `D7-02` | Anti-Slop Rigor & Encryption Boundaries | Tightened `AGENTS.md` buzzword ban, trade-off mandate, and `verify_submission.py` gates; evaluated PGP vs. KEK/DEK and fixed `NFR-08` SSH-2 vs. TLS 1.2 protocol precision. | `AGENTS.md`, `00-specs/nfr-matrix.yaml` |
+| **Phase 0** | `D7-02` | Anti-Slop Rigor & Encryption Boundaries | Tightened `AGENTS.md` buzzword ban, trade-off mandate, and `verify_submission.py` gates; evaluated PGP vs. KEK/DEK and fixed `NFR-08-PII-Field-Encryption` SSH-2 vs. TLS 1.2 protocol precision. | `AGENTS.md`, `00-specs/nfr-matrix.yaml` |
 | **Phase 0 → 1** | `D7-03` | AI-DLC Phase Restructure & P&C Domain Model | Overrode AI phase order to mirror real Solution Architect practice (Current/Target C4 + ADR Register → ADRs → `D1` first → `D2`–`D5` → detailed contracts/visuals); validated P&C ACORD taxonomy vs. Health insurance and mandated a Domain Relationship & Cardinality diagram (`Phase 3C`). | `AGENTS.md`, `00-specs/rubric-checklist.yaml` |
 | **Phase 1** | `D7-04` | Enterprise Ecosystem Scope, Rules Engine & Observability | Bounded CCaaS (Genesys), CRM, Billing, Sales/Broker Portal, Commissions & Corporate EDW as **AS-IS out-of-scope** with retrofitted claims touchpoints; rejected standalone BRMS procurement as scope creep; elevated Observability & Tech Stack. | `00-specs/market-assumptions.md`, `diagrams/src/c4-l1-system-context.mmd` |
 | **Phase 1** | `D7-05` | Fraud Runtime Scrutiny (`ADR-006`) & Granularity/Repo Topology (`ADR-002`) | Challenged unbacked ONNX default (mandating build-vs-SaaS comparison in `ADR-006`); expanded `ADR-002` to debate Macro vs. Micro vs. Right-Sized domains and Monorepo vs. Context-Aligned Multi-Repo. | `00-specs/adr-register.yaml` |
@@ -18,6 +18,14 @@
 | **Phase 1** | `D7-07` | MongoDB/Cassandra, Primary-Replica vs. CQRS, CAP & Eventual Consistency (`ADR-004` / `ADR-002`) | Challenged `ADR-004` to evaluate Primary-Replica read offloading (`MongoDB` / `Cassandra` / `PostgreSQL` replicas) against CQRS, apply CAP Theorem (`CP` vs. `AP`), and explicitly split storage vs. workflow eventual-consistency mechanics across `ADR-004` & `ADR-002`. | `00-specs/adr-register.yaml` |
 | **Phase 1** | `D7-08` | Pruning `ADR-005` & Establishing `D1` Architecture Principles | Rejected standalone `ADR-005` as overly implementation-detailed and outside Chubb's core ADR ask; consolidated to 7 ADRs (`ADR-001`–`ADR-007`), moving the irreversible immutability-vs-erasure choice into `ADR-004`/`ADR-001`, operational crypto-shredding into `D3`/`D5`, and overarching direction into a TOGAF-style `Architecture Principles & Guidelines` section in `D1`. | `00-specs/adr-register.yaml`, `AGENTS.md`, `00-specs/nfr-matrix.yaml`, `00-specs/rubric-checklist.yaml`, `00-specs/market-assumptions.md` |
 | **Phase 1** | `D7-09` | Hybrid Compute (AKS vs. Serverless) & Shared Platform Tenancy (`ADR-007`) | Challenged 24/7 AKS-only compute cost; scoped `ADR-007` to evaluate Hybrid AKS (earmarked pools for intake/fraud/ledger) + Serverless Functions/ACA (or Spot) for async/SFTP/batch, added Enterprise Platform shared-tenancy assumptions (cost vs. CAT noisy-neighbor trade-off), and mandated AKS-vs-Serverless guidelines in `D1` Architecture Principles. | `00-specs/market-assumptions.md`, `00-specs/adr-register.yaml`, `AGENTS.md` |
+| **Phase 2** | `D7-10` | `ADR-001` Event Backbone, Partitioning & Zero-PII Envelopes | *(Pending Human Review)* Drafted `ADR-001` selecting Shared Enterprise Kafka (`25/50 MB/s` quotas + Confluent Cloud fallback), `claim_id` partitioning (`24`/`12` partitions), `acks=all`/`min.insync.replicas=2`, `BACKWARD_TRANSITIVE` Schema Registry, and zero-PII DLQs. | `docs/D6_ADRs/ADR-001-event-backbone.md`, `docs/D2_IntegrationBlueprint/D2_IntegrationBlueprint.md`, `docs/D5_DataArchitecture/D5_DataArchitecture.md` |
+| **Phase 2** | `D7-11` | Self-Documenting NFR Identifiers (`NFR-01-Availability-99.9` .. `NFR-08-PII-Field-Encryption`) | Overrode opaque `NFR-01`..`NFR-08` codes to readable self-documenting IDs across `AGENTS.md`, `00-specs/*`, `diagrams/src/*.mmd`, `ADR-001`, and `D1`–`D5` seeds for immediate human & ArchEval readability. | `AGENTS.md`, `00-specs/*`, `diagrams/src/*.mmd`, `docs/D6_ADRs/ADR-001-event-backbone.md`, `docs/D1`–`D5`, `D7` |
+| **Phase 2** | `D7-12` | `ADR-001` Deepening: Quota Math, Effectively-Once, WORM Sink & ACL Non-Repudiation | Challenged `ADR-001` to substantiate `25/50 MB/s` quota sizing math, clarify `actor_id` vs. `SASL_OAUTHBEARER` workload identity, replace vague "exactly-once" claims with Transactional Outbox + Idempotent Consumers, detail continuous WORM archival before 14–30d expiry, and add `raw_payload_hash` (`SHA-256`) + fail-closed zero-truncation controls for `JRN-05-Litigation-Recovery` non-repudiation. | `docs/D6_ADRs/ADR-001-event-backbone.md`, `docs/D2_IntegrationBlueprint/D2_IntegrationBlueprint.md`, `docs/D3_SecurityArchitecture/D3_SecurityArchitecture.md`, `docs/D5_DataArchitecture/D5_DataArchitecture.md` |
+| **Phase 2** | `D7-13` | DEK Registry Scalability, KEK Rotation, 10-Yr WORM Rationale & Enterprise Consent Hub | Challenged naive per-subject Key Vault scaling (millions of DEKs); clarified `1–6` Key Vault HSM KEKs + `~1–2 GB` `(subject_id, claim_id)` `subject_dek_registry` (KEK rotation re-wraps registry without touching 10-yr WORM blobs), explained crypto-shredding rationale despite 14–30d Kafka retention, added Externalized PII Vault trade-off to `ADR-004`, and bounded Enterprise Consent Hub as AS-IS. | `00-specs/market-assumptions.md`, `00-specs/adr-register.yaml`, `diagrams/src/c4-l1-system-context.mmd`, `docs/D6_ADRs/ADR-001-event-backbone.md`, `D1`/`D3`/`D5` |
+| **Phase 2** | `D7-14` | Kafka Broker Sizing, Operational Resilience & Cross-Reference (`ADR-001` → `ADR-007`/`D4`) | Clarified separation between logical Kafka governance (`ADR-001`/`D2`) and physical broker sizing, 3-AZ rack awareness, `unclean.leader.election=false`, Cluster Linking/MM2 DR, and FinOps SKU math (`ADR-007`/`D4`, `INF-G5`). | `docs/D6_ADRs/ADR-001-event-backbone.md`, `00-specs/adr-register.yaml`, `docs/D4_InfrastructureDesign/D4_InfrastructureDesign.md` |
+| **Phase 2** | `D7-15` | Enterprise Data Office / Snowflake vs. Data Mesh & C4 Refresh Cadence | Clarified Data Mesh split (Claims owns streaming fraud features + published Domain Data Products via ADLS Gen2 staging; Enterprise Data Architecture Office operates shared Snowflake/EDW); locked C4 lifecycle discipline (update & re-render Target C4 L1/L2 once in Phase 3A after `ADR-001`–`ADR-007` lock). | `00-specs/market-assumptions.md`, `docs/D1_ArchitectureOverview/D1_ArchitectureOverview.md`, `docs/D5_DataArchitecture/D5_DataArchitecture.md` |
+| **Phase 2** | `D7-16` | `ADR-001` Refactor: 1:1 Traceability, Resulting Principles (`PRN-09`), Fitness Functions & Revisit Triggers | Challenged `ADR-001` bundling 5 decisions without 1:1 consequence/alternative alignment; refactored into `D1.1`–`D1.4` with matched Alternatives, 1:1 Consequences/Trade-Offs Matrix, **Resulting Principles (`PRN-09` Async-vs-Sync Boundary graduated into `D1`)**, **Architectural Fitness Functions**, and **Revisit When** triggers—and standardized this Michael Nygard+ template for `ADR-002`–`ADR-007`. | `docs/D6_ADRs/ADR-001-event-backbone.md`, `docs/D1_ArchitectureOverview/D1_ArchitectureOverview.md`, `AGENTS.md` |
+| **Phase 2** | `D7-17` | Weighted MCDA Decision Scoring & Cloud-Agnostic Portability (`PRN-10`) | Introduced factual **Weighted Decision Matrix (`100%` weights)** covering Capabilities/Scale, **Portability & Cloud-Agnostic (DORA Exit)**, Operating Model/Ownership/Ease of Use, License OpEx & CapEx, Enterprise Alignment/Tenancy/Skills, and Zero-Trust/DR—quantifying why Managed Kafka (`4.45` Shared / `4.10` Dedicated) outscores Azure-locked options (`3.45` Event Hubs / `2.75` Service Bus) and adding `PRN-10` to `D1`. | `docs/D6_ADRs/ADR-001-event-backbone.md`, `docs/D1_ArchitectureOverview/D1_ArchitectureOverview.md`, `AGENTS.md` |
 
 ---
 
@@ -37,14 +45,14 @@
 ---
 
 ### Entry `D7-02` (Phase 0): Anti-Slop Enforcement & Encryption Protocol Precision
-- **Prompt / Task Objective:** Audit `AGENTS.md` against the 5-category Anti-Slop framework and evaluate whether OpenPGP encryption belongs alongside Azure Key Vault KEK/DEK envelope encryption (`NFR-08`).
+- **Prompt / Task Objective:** Audit `AGENTS.md` against the 5-category Anti-Slop framework and evaluate whether OpenPGP encryption belongs alongside Azure Key Vault KEK/DEK envelope encryption (`NFR-08-PII-Field-Encryption`).
 - **Summary of AI Output:** Verified existing partial Anti-Slop coverage in `AGENTS.md`, proposed closing 4 gaps, and analyzed OpenPGP vs. KEK/DEK envelope encryption + TLS 1.3/mTLS.
 - **Accepted As-Is:**
   - Excluded PGP from internal microservices, Kafka payloads, and field-level PII encryption (preserving per-subject DEK crypto-shredding and `<= 200ms`/`<= 300ms` latency budgets).
-  - Scoped file-level PGP strictly as a transitional boundary control for legacy SFTP partner drops inside `partner-ecosystem` (`D2`/`D3`), omitting it from binding `NFR-08` core mandates.
+  - Scoped file-level PGP strictly as a transitional boundary control for legacy SFTP partner drops inside `partner-ecosystem` (`D2`/`D3`), omitting it from binding `NFR-08-PII-Field-Encryption` core mandates.
 - **Challenged / Overridden:**
   1. Tightened `AGENTS.md` Section 3 to ban additional unbacked terms (`resilient`, `leverage`, `ensure`, `holistic`, `synergy`, `optimal`), mandate `>= 1` concrete trade-off per major decision, ban generic executive intros/outros, require `[UNVERIFIED]` resolution before Phase 4, and codify 3 automated `scripts/verify_submission.py` build gates.
-  2. Corrected `NFR-08` `in_transit` wording in `00-specs/nfr-matrix.yaml` so legacy partner HTTPS/webhooks (`min TLS 1.2`) are accurately distinguished from transitional SFTP (`SSH-2`).
+  2. Corrected `NFR-08-PII-Field-Encryption` `in_transit` wording in `00-specs/nfr-matrix.yaml` so legacy partner HTTPS/webhooks (`min TLS 1.2`) are accurately distinguished from transitional SFTP (`SSH-2`).
 - **Business & Engineering Reasoning:** SFIA 9 Level 4/5 scoring rewards mechanism-plus-limit engineering rigor and protocol accuracy; automated build gates prevent unverified placeholders or buzzwords from reaching `dist/`.
 
 ---
@@ -79,9 +87,9 @@
 - **Accepted As-Is:**
   - `ADR-001` (Event backbone + `claim_id` partitioning avoiding `market_id` 6-partition hot-key bottleneck), `ADR-004` (`market_id` sharding/segregation + scoped CQRS), `ADR-005` (crypto-shredding + legal hold), `ADR-007` (Strangler-Fig + `MKT-01` Motor STP pilot vs. policy-tranche rollout), `ADR-008` (Hub-spoke AKS + Spot async pools + Active-Passive DR).
 - **Challenged / Overridden:**
-  1. **Fraud Engine Origin (`ADR-006`):** Challenged where `"ONNX runtime + rules overlay"` originated (confirming Chubb's brief specified `<= 300ms` ML inference `NFR-06` and feature store `DAT-S4`, not a specific vendor/runtime). Scoped `ADR-006` to compare in-cluster AKS ML vs. Azure ML Managed Endpoints vs. external 3rd-party SaaS fairly (keeping external consortium checks async if used).
+  1. **Fraud Engine Origin (`ADR-006`):** Challenged where `"ONNX runtime + rules overlay"` originated (confirming Chubb's brief specified `<= 300ms` ML inference `NFR-06-Fraud-Latency-300ms` and feature store `DAT-S4`, not a specific vendor/runtime). Scoped `ADR-006` to compare in-cluster AKS ML vs. Azure ML Managed Endpoints vs. external 3rd-party SaaS fairly (keeping external consortium checks async if used).
   2. **Macro vs. Micro vs. Right-Sized Domain & Repo Strategy (`ADR-002`):** Added explicit comparison of **Macro-Domain (Modular Monolith) vs. Micro-Domain (15+ Nano-Services) vs. Right-Sized Domain (5 contexts / 4 squads)** to eliminate chatty east-west RPCs, plus **Context-Aligned Multi-Repo (5 context repos + 1 contracts/GitOps repo) vs. Monorepo** for physical boundary enforcement and SOX `CODEOWNERS` governance.
-- **Business & Engineering Reasoning:** Prevents cutting domain boundaries too thin (distributed monolith latency failures under `NFR-03`/`NFR-06`) and avoids unexamined vendor or runtime assumptions.
+- **Business & Engineering Reasoning:** Prevents cutting domain boundaries too thin (distributed monolith latency failures under `NFR-03-Read-Latency-200ms`/`NFR-06-Fraud-Latency-300ms`) and avoids unexamined vendor or runtime assumptions.
 
 ---
 
@@ -104,7 +112,7 @@
   - Confirmed splitting eventual-consistency mechanics cleanly without creating a redundant 9th ADR: storage/replication consistency (`CAP`, replica lag vs. projection lag, Transactional Outbox) in `ADR-004`, and workflow/UX consistency (causal `claim_id` ordering, Read-Your-Own-Writes, Saga compensations) in `ADR-002`/`D2`.
 - **Challenged / Overridden:**
   1. Added **MongoDB (Atlas/Cosmos DB for MongoDB)** and **Apache Cassandra** alongside PostgreSQL Flexible Server in `ADR-004` with explicit **CAP Theorem** trade-offs (rejecting Cassandra `AP`/Last-Write-Wins for ACID financial claims and comparing MongoDB Replica Sets against PostgreSQL + `JSONB` + Read Replicas).
-  2. Refined CQRS justification: proved Primary-Replica routing eliminates CQRS for same-shape single-context reads (`claims-intake`, `PolicySnapshot`), while CQRS remains necessary strictly for `claims-adjudication` (`claim_read_view`) due to cross-context/event-sourced shape transformation required for `<= 200ms` P95 (`NFR-03`).
+  2. Refined CQRS justification: proved Primary-Replica routing eliminates CQRS for same-shape single-context reads (`claims-intake`, `PolicySnapshot`), while CQRS remains necessary strictly for `claims-adjudication` (`claim_read_view`) due to cross-context/event-sourced shape transformation required for `<= 200ms` P95 (`NFR-03-Read-Latency-200ms`).
 - **Business & Engineering Reasoning:** Avoids dogmatic "CQRS everywhere" complexity while grounding database selection in CAP guarantees, SOX financial correctness, and 4-squad operational simplicity.
 
 ---
@@ -113,7 +121,7 @@
 - **Prompt / Task Objective:** Evaluate whether `ADR-005` (GDPR Erasure in Immutable Event Logs) belongs as a standalone ADR or should be pruned/consolidated before finalizing the Phase 1 ADR Register.
 - **Summary of AI Output:** Initially proposed 8 ADRs including a dedicated `ADR-005` for operationalized crypto-shredding, Key Vault DEKs, and legal-hold separation.
 - **Accepted As-Is:**
-  - Confirmed the structural trade-off (*Envelope Crypto-Shredding vs. Kafka Log Compaction vs. Topic Rewriting* to reconcile `NFR-07` 10-year immutability with `NFR-08` GDPR erasure) is irreversible and must remain governed before schemas are built.
+  - Confirmed the structural trade-off (*Envelope Crypto-Shredding vs. Kafka Log Compaction vs. Topic Rewriting* to reconcile `NFR-07-Retention-10yr-Audit` 10-year immutability with `NFR-08-PII-Field-Encryption` GDPR erasure) is irreversible and must remain governed before schemas are built.
 - **Challenged / Overridden:**
   1. **Pruned Standalone `ADR-005`:** Overrode the AI's 8-ADR list because Chubb requires >= 3 ADRs (targeting `APP`/`INT` multipliers) and explicitly places Kafka GDPR erasure mechanics in `D5` (`DAT-S5`) and `D3` (`SEC-G3`) rather than `D6`. Renumbered the register to **7 high-impact ADRs (`ADR-001`–`ADR-007`)**.
   2. **Added TOGAF `Architecture Principles & Guidelines` to `D1` (`AGENTS.md`):** Mandated an upfront Architecture Principles section in `D1_ArchitectureOverview` to anchor irreversible platform-wide directions (including *Immutability-by-Design & PII Crypto-Shredding*), while formally locking the structural trade-off inside `ADR-004` + `ADR-001` and delegating Key Vault/cache/DEK operational details to `D3` and `D5`.
@@ -125,11 +133,83 @@
 - **Prompt / Task Objective:** Challenge `ADR-007` on why Kubernetes/AKS is needed everywhere vs. cheaper serverless options (Azure Functions / Container Apps), and introduce realistic Enterprise Platform shared-tenancy assumptions for AKS and Kafka.
 - **Summary of AI Output:** Initial `ADR-007` baseline centered on a dedicated Multi-AZ AKS cluster with Spot node pools vs. pure serverless or active-active multi-region compute.
 - **Accepted As-Is:**
-  - Confirmed latency-critical and CAT-burst-sensitive services (`fnol-intake-service` `NFR-01`/`NFR-02`, `claims-adjudication` `NFR-03`, `claims-ledger`, and `fraud-scoring-service` `NFR-06 <= 300ms`) require pre-warmed AKS pods to avoid serverless cold starts and guarantee `Istio STRICT mTLS`.
+  - Confirmed latency-critical and CAT-burst-sensitive services (`fnol-intake-service` `NFR-01-Availability-99.9`/`NFR-02-Throughput-500-Concurrent`, `claims-adjudication` `NFR-03-Read-Latency-200ms`, `claims-ledger`, and `fraud-scoring-service` `NFR-06-Fraud-Latency-300ms <= 300ms`) require pre-warmed AKS pods to avoid serverless cold starts and guarantee `Istio STRICT mTLS`.
 - **Challenged / Overridden:**
   1. **Hybrid Compute & `D1` Guidelines:** Expanded `ADR-007` to evaluate **Hybrid AKS + Serverless (Azure Functions / Container Apps for async, SFTP, and batch workloads)** alongside Spot pools, and updated `AGENTS.md` to require an explicit **"When to Use AKS vs. Serverless (Functions/ACA)"** guideline inside `D1`'s `Architecture Principles & Guidelines` section.
-  2. **Enterprise Platform Shared-Tenancy Assumption:** Added `[ASSUMPTION]` in `00-specs/market-assumptions.md` that an Enterprise Platform team operates shared multi-tenant AKS control-plane and Kafka infrastructure—explicitly weighing major FinOps cost reductions against `NFR-02` CAT-storm noisy-neighbor risk (mitigated via earmarked Claims node pools, `ResourceQuotas`, `NetworkPolicies`, and Kafka client quotas).
+  2. **Enterprise Platform Shared-Tenancy Assumption:** Added `[ASSUMPTION]` in `00-specs/market-assumptions.md` that an Enterprise Platform team operates shared multi-tenant AKS control-plane and Kafka infrastructure—explicitly weighing major FinOps cost reductions against `NFR-02-Throughput-500-Concurrent` CAT-storm noisy-neighbor risk (mitigated via earmarked Claims node pools, `ResourceQuotas`, `NetworkPolicies`, and Kafka client quotas).
 - **Business & Engineering Reasoning:** Prevents over-provisioning expensive 24/7 AKS nodes for asynchronous/batch work while protecting strict latency/throughput NFRs and SOX workload isolation.
+
+---
+
+### Entry `D7-10` (Phase 2 — `ADR-001`): Event Backbone Selection, Topic Partitioning, Zero-PII Envelopes & Schema Governance
+- **Prompt / Task Objective:** Draft `ADR-001` in Michael Nygard format evaluating all 5 options in `00-specs/adr-register.yaml`, ensuring `NFR-01-Availability-99.9`, `NFR-02-Throughput-500-Concurrent`, `NFR-04-DR-RTO4h-RPO1h`, `NFR-05-Zero-Trust-Security`, `NFR-06-Fraud-Latency-300ms`, `NFR-07-Retention-10yr-Audit`, and `NFR-08-PII-Field-Encryption` compliance alongside shared Enterprise Platform Kafka tenancy constraints.
+- **Summary of AI Output:** Produced `docs/D6_ADRs/ADR-001-event-backbone.md` selecting the **Shared Enterprise Platform Apache Kafka Cluster** (with Private Link, `SASL_OAUTHBEARER` ACLs, `25 MB/s` ingress / `50 MB/s` egress quotas, and Dedicated Confluent Cloud Private Link as zero-code-change fallback); locking `claim_id`/`fnol_id` partitioning (`24` intake / `12` downstream partitions), `acks=all`/`min.insync.replicas=2`, `BACKWARD_TRANSITIVE` Schema Registry, Transactional Outbox, `3`-retry DLQs, and zero plaintext PII in keys/headers/DLQs.
+- **Accepted As-Is:** *(Pending human review — confirm `25/50 MB/s` quota sizing, `14–30d` broker retention vs. WORM sink, and Enterprise Kafka vs. Dedicated Confluent Cloud choice)*
+- **Challenged / Overridden:** *(Open for human review & challenge before advancing to `ADR-002`)*
+- **Business & Engineering Reasoning:** Avoids Event Hubs Kafka/Schema Registry parity gaps, avoids Service Bus's non-replayable queue limitation, avoids Strimzi SRE overload on 60 engineers, and leverages Enterprise Platform FinOps savings while protecting `NFR-02-Throughput-500-Concurrent` CAT burst capacity via hard quotas and `claim_id` partitioning.
+
+---
+
+### Entry `D7-11` (Phase 2): Self-Documenting NFR Identifiers (`NFR-01-Availability-99.9` .. `NFR-08-PII-Field-Encryption`)
+- **Prompt / Task Objective:** Replace opaque `NFR-01`..`NFR-08` codes with readable, self-documenting identifiers matching the `PER-01-Claimant` and `JRN-01-STP-Claims-Intake` convention.
+- **Summary of AI Output:** Renamed all 8 NFR IDs across `AGENTS.md`, `00-specs/*`, `diagrams/src/*.mmd` (+ re-rendered SVGs), `ADR-001`, `D1`–`D5` working drafts, and `D7`.
+- **Accepted As-Is:** Consistent 8-ID mapping (`NFR-01-Availability-99.9`, `NFR-02-Throughput-500-Concurrent`, `NFR-03-Read-Latency-200ms`, `NFR-04-DR-RTO4h-RPO1h`, `NFR-05-Zero-Trust-Security`, `NFR-06-Fraud-Latency-300ms`, `NFR-07-Retention-10yr-Audit`, `NFR-08-PII-Field-Encryption`).
+- **Challenged / Overridden:** Rejected bare `NFR-xx` codes in deliverables because readers and automated evaluators benefit immediately from inline target metrics (`99.9`, `500-Concurrent`, `200ms`, `RTO4h-RPO1h`, `300ms`, `10yr-Audit`) without flipping back to `nfr-matrix.yaml`.
+- **Business & Engineering Reasoning:** Extends the same readability and automated SSOT traceability (`verify_submission.py` regex `NFR-xx-*`) established in `D7-01` to all non-functional requirements.
+
+---
+
+### Entry `D7-12` (Phase 2 — `ADR-001`): Quota Sizing Math, Zero-Trust `actor_id`, Effectively-Once & ACL Non-Repudiation
+- **Prompt / Task Objective:** Deepen `ADR-001` to justify `25 MB/s` / `50 MB/s` quotas, clarify Zero-Trust AuthN/AuthZ and `actor_id` semantics, address Exactly-Once vs. Idempotency and 14–30d WORM archival, and protect data integrity/non-repudiation during ACL tokenization/translation for tail litigation (`JRN-05-Litigation-Recovery`).
+- **Summary of AI Output:** Added the *Throughput & Quota Sizing Rationale* appendix (`500–1,000` FNOL/s × `~4` fan-out = `2,000–4,000` msgs/s × `~4 KB` ≈ `16 MB/s` + headroom → `25 MB/s` ingress; `~2.5x` consumer fan-out → `50 MB/s` egress); separated service AuthN/AuthZ (`SASL_OAUTHBEARER` + Kafka ACLs) from business `actor_id`; specified **At-Least-Once Transactional Outbox + Idempotent Consumers** (effectively-once processing); defined continuous `5–15 min` Kafka Connect WORM archival with nightly offset reconciliation; and mandated `SHA-256` `raw_payload_hash` + encrypted raw payload WORM storage + fail-closed DLQ quarantine (zero silent ACL truncation).
+- **Accepted As-Is:** *(Pending final human confirmation of `ADR-001`)*
+- **Challenged / Overridden:** Challenged unsubstantiated `25/50 MB/s` quota figures, potential truncation/data-loss blind spots inside ACLs affecting tail-litigation admissibility, and ambiguous "exactly-once" phrasing.
+- **Business & Engineering Reasoning:** Ensures capacity numbers withstand FinOps/engineering scrutiny, avoids the distributed-systems "exactly-once myth," and protects legal defensibility if closed claims reopen years later.
+
+---
+
+### Entry `D7-13` (Phase 2 — `ADR-001` / `ADR-004`): DEK Registry Scalability, KEK Rotation, 10-Yr WORM Rationale & Enterprise Consent Hub
+- **Prompt / Task Objective:** Challenge key-management scalability (5M–15M subjects over 10 years), DEK transience vs. KEK rotation, why crypto-shredding matters if Kafka retains only 14–30 days, and integration with an Enterprise Consent Management platform.
+- **Summary of AI Output:** Refined `ADR-001`, `ADR-004` register, `market-assumptions.md`, `c4-l1-system-context.mmd`, and `D1`/`D3`/`D5` seeds to separate `1–6` Key Vault Managed HSM KEKs from an isolated `(subject_id, claim_id)` `subject_dek_registry` PostgreSQL table (`~1–2 GB`), explain KEK re-wrapping without rewriting 10-year WORM blobs, justify crypto-shredding due to downstream 10-year WORM/Delta archival, add **Externalized PII Vault (Zero-PII-in-Events)** as an explicit alternative in `ADR-004`, and position **Enterprise Consent & Privacy Hub** as an AS-IS upstream DSAR orchestrator.
+- **Accepted As-Is:** *(Pending final human confirmation of `ADR-001`)*
+- **Challenged / Overridden:** Rejected storing millions of DEKs directly as Key Vault objects, clarified long-lived (`10-yr`) DEK persistence vs. KEK rotation, and prevented reinventing enterprise DSAR/consent intake inside Claims.
+- **Business & Engineering Reasoning:** Prevents Key Vault quota/throttling failures, eliminates petabyte WORM re-encryption on annual key rotation, and keeps Claims focused on executing local legal-hold checks and DEK destruction.
+
+---
+
+### Entry `D7-14` (Phase 2): Kafka Broker Sizing, Operational Resilience & Cross-Reference (`ADR-001` → `ADR-007`/`D4`)
+- **Prompt / Task Objective:** Clarify where physical Kafka broker counts, broker-level noisy-neighbor quotas, operational resilience (`broker.rack`, `unclean.leader.election`), and FinOps SKU sizing belong.
+- **Summary of AI Output:** Kept logical backbone/partitioning/client quotas in `ADR-001` with an explicit cross-reference to `ADR-007` and `D4_InfrastructureDesign` (`INF-G5`) for physical broker count (`3–6` brokers across 3 AZs), `75 MB/s` cluster replication write + `50 MB/s` egress capacity math, `unclean.leader.election.enable = false`, broker disk/CPU ceilings, Prometheus ISR alerts, and Cluster Linking/MM2 DR.
+- **Accepted As-Is:** *(Pending final human confirmation of `ADR-001` and upcoming `ADR-007`)*
+- **Challenged / Overridden:** Ensured `ADR-001` does not omit physical broker sizing/resilience accountability by explicitly seeding those requirements into `ADR-007` and `D4`.
+- **Business & Engineering Reasoning:** Aligns directly with Chubb's `D4` key question (*"What is the Kafka node sizing rationale?"*) and `INF-G5` while keeping `ADR-001` cleanly focused on event backbone architecture.
+
+---
+
+### Entry `D7-15` (Phase 2): Enterprise Data Office (`Snowflake` / Data Mesh) & Target C4 Refresh Cadence
+- **Prompt / Task Objective:** Question whether ADLS Gen2 + Medallion Lakehouse duplicates an Enterprise Data Architecture Office platform (e.g., Snowflake) and decide when Target-State C4 diagrams should be updated to reflect Phase 1–2 architectural refinements.
+- **Summary of AI Output:** Scoped `Data Mesh` (`DAT-G1`) cleanly between Claims (owning low-latency `Redis` fraud features, ADLS Gen2 Parquet/Delta landing/ML extracts, and published Claims Domain Data Products) and the Enterprise Data Architecture Office (operating AS-IS `Snowflake on Azure` / Corporate EDW for cross-LOB BI); added a **Phase 3A C4 Synchronization Checklist** to `D1_ArchitectureOverview.md`.
+- **Accepted As-Is:** Agreed to defer Target C4 L2 diagram re-drawing until **Phase 3A** (right after `ADR-007` locks) rather than regenerating diagrams after every individual ADR.
+- **Challenged / Overridden:** Challenged full Medallion enterprise warehouse ownership inside Claims so the boundary with an Enterprise Data Office (`Snowflake`) is realistic while still satisfying Chubb's mandatory `DAT-B3`, `DAT-G1`, `DAT-G2`, and `DAT-G3` rubric items.
+- **Business & Engineering Reasoning:** Prevents duplicate enterprise BI warehouse build-out, protects `DAT` scoring (15% weight), and avoids wasteful diagram churn during Phase 2 ADR debates while guaranteeing `D1` receives a single synchronized Target C4 L1/L2 baseline in Phase 3A.
+
+---
+
+### Entry `D7-16` (Phase 2 — `ADR-001`): 1:1 Decision-to-Consequence Alignment, Resulting Principles, Fitness Functions & Revisit Triggers
+- **Prompt / Task Objective:** Restructure `ADR-001` so multiple coupled decisions map cleanly 1:1 to their alternatives and trade-offs, graduate cross-team rules (like sync-vs-async boundaries) into `D1` Principles, and add Architectural Fitness Functions and Revisit When triggers.
+- **Summary of AI Output:** Regrouped `ADR-001` into `D1.1`–`D1.4`, added two-part Alternatives Considered (Table A platform + Table B sub-decisions), added a 1:1 Consequences & Trade-Offs Matrix, promoted **Resulting Principles (`PRN-09` Async-First Cross-Context Events vs. Strict-SLA Sync Gate)** into `D1_ArchitectureOverview.md`, added 4 CI/runtime Architectural Fitness Functions (`APP-G4`) and 4 objective Revisit When triggers, and codified this Michael Nygard+ structure in `AGENTS.md` for `ADR-002`–`ADR-007`.
+- **Accepted As-Is:** *(Pending final human confirmation of `ADR-001`)*
+- **Challenged / Overridden:** Rejected flat, unlinked Consequences lists and missing governance triggers; separated ADR *decisions* from durable cross-squad *principles/guidelines* that graduate into `D1`.
+- **Business & Engineering Reasoning:** Makes ADR trade-offs auditable at a glance (maximizing `APP`/`INT` multiplier quality), enforces decisions continuously via CI/runtime fitness gates, and gives leadership clear thresholds for switching from Shared Enterprise Kafka to Dedicated Confluent Cloud.
+
+---
+
+### Entry `D7-17` (Phase 2 — `ADR-001`): Weighted Decision Matrix (MCDA) & Cloud-Agnostic Portability (`PRN-10`)
+- **Prompt / Task Objective:** Replace subjective prose preferences with a weighted scoring framework factoring capabilities/features, ease of use, scalability, license OpEx, initial CapEx, enterprise skills, strategic alignment, operating model/ownership, tenancy, and **cloud-agnostic portability while cloud-native**.
+- **Summary of AI Output:** Added **Table A.1 — Weighted Decision Matrix (MCDA, `100%` weights across 6 criteria)** to `ADR-001` (`Shared Enterprise Kafka 4.45` > `Dedicated Confluent Cloud 4.10` > `Event Hubs 3.45` > `Strimzi 2.95` > `Service Bus + Event Grid 2.75`), graduated **Cloud-Native Portability & Open-Standard Exit Readiness (`PRN-10`)** into `D1_ArchitectureOverview.md`, and codified Weighted MCDA scoring into `AGENTS.md` for `ADR-002`–`ADR-007`.
+- **Accepted As-Is:** *(Pending human review of criteria weights `25/15/15/15/15/15` and `ADR-001` sign-off)*
+- **Challenged / Overridden:** Elevated **Portability / Cloud-Agnostic open standards** (`15%` weight) as an explicit differentiator favoring Managed Apache Kafka over proprietary Azure messaging (`Event Hubs` / `Service Bus`), aligning directly with EU DORA cloud-exit expectations.
+- **Business & Engineering Reasoning:** Removes subjective bias from architecture reviews, gives executives an auditable financial/operational scorecard (`CapEx/OpEx` + `Operating Model` + `Skills`), and keeps `Dedicated Confluent Cloud` objectively positioned as the `#2` fallback.
 
 ---
 

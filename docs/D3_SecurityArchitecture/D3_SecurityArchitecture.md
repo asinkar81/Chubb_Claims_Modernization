@@ -5,9 +5,9 @@
 
 ---
 
-## 1. Zero-Trust & Shared-Tenancy Microsegmentation Seeds (`NFR-05`, `ADR-007`)
+## 1. Zero-Trust & Shared-Tenancy Microsegmentation Seeds (`NFR-05-Zero-Trust-Security`, `ADR-007`)
 - `[WORKING DRAFT]`: Azure Front Door WAF + APIM JWT validation (`Entra ID` / `Entra External ID`) + Hub-Spoke VNet with Azure Firewall, NSGs, and Private Endpoints for all PaaS stores (zero public DB/Kafka/Key Vault endpoints).
-- `[WORKING DRAFT — Shared Enterprise AKS Isolation]`: Namespace isolation per bounded context (`claims-intake`, `claims-adjudication`, `claims-ledger`, `fraud-intelligence`, `partner-ecosystem`), Calico/Cilium `NetworkPolicies`, `Istio STRICT mTLS` with workload SPIFFE identities, and stricter SOX repo `CODEOWNERS` / pipeline gates on `claims-ledger` (`Squad 3`).
+- `[WORKING DRAFT — Shared Enterprise AKS & Kafka Isolation]`: Namespace isolation per bounded context (`claims-intake`, `claims-adjudication`, `claims-ledger`, `fraud-intelligence`, `partner-ecosystem`), Calico/Cilium `NetworkPolicies`, `Istio STRICT mTLS` with workload SPIFFE identities, Kafka `SASL_OAUTHBEARER` (Entra Workload Identity) over Private Link + TLS 1.3 with per-context topic ACLs, tokenized `actor_id` attribution in event envelopes (`NFR-07-Retention-10yr-Audit`), and stricter SOX repo `CODEOWNERS` / pipeline gates on `claims-ledger` (`Squad 3`).
 
 ---
 
@@ -20,9 +20,9 @@
 
 ---
 
-## 3. Field-Level Encryption, Crypto-Shredding & Transitional PGP (`NFR-07`, `NFR-08`)
-- `[WORKING DRAFT — KEK/DEK & Crypto-Shredding]`: TLS 1.3 externally (`min TLS 1.2` for legacy partner HTTPS/webhooks; `SSH-2` for transitional SFTP) + AES-256 CMK at rest + Envelope encryption (`Azure Key Vault Managed HSM` KEK + per-subject DEK) for sensitive PII/medical/bank fields.
-- `[WORKING DRAFT — GDPR Erasure Workflow (JRN-06-GDPR-Erasure-Retention)]`: Separate non-PII financial ledger rows (`INDEMNITY`/`ALAE`) from encrypted PII blocks; check `legal_hold_flag` (SIU `PER-04` / Litigation `PER-06`); destroy subject DEK + emit `SubjectErased` for bounded-TTL consumer DEK cache eviction; zero plaintext PII in Kafka keys, headers, or DLQs.
+## 3. Field-Level Encryption, Crypto-Shredding & Transitional PGP (`NFR-07-Retention-10yr-Audit`, `NFR-08-PII-Field-Encryption`)
+- `[WORKING DRAFT — KEK/DEK & Key Registry Scalability]`: TLS 1.3 externally (`min TLS 1.2` for legacy partner HTTPS/webhooks; `SSH-2` for transitional SFTP) + AES-256 CMK at rest + Envelope encryption (**`1–6` Azure Key Vault Managed HSM KEKs** wrapping long-lived 10-year **`(subject_id, claim_id)` AES-256-GCM DEKs in an isolated `subject_dek_registry` PostgreSQL store**—~1–2 GB across 10M records, never millions of Key Vault objects). KEK rotation re-wraps `subject_dek_registry` rows without touching 10-year WORM blobs.
+- `[WORKING DRAFT — Enterprise Consent & GDPR Erasure (JRN-06-GDPR-Erasure-Retention)]`: AS-IS **Enterprise Consent & Privacy Hub** captures DSAR requests and emits `SubjectErasureRequested`; Claims checks `legal_hold_flag` (SIU `PER-04-SIU-Investigator` / Litigation `PER-06-Legal-Recovery-Partner`), shreds DEK in `subject_dek_registry`, emits `SubjectErased` to evict bounded-TTL consumer DEK caches, and leaves non-PII financial ledger rows (`INDEMNITY`/`ALAE`) intact; zero plaintext PII in Kafka keys, headers, or DLQs. Compare against Externalized PII Vault trade-off in `ADR-004`.
 - `[WORKING DRAFT — Transitional PGP Boundary]`: Do **not** use PGP internally (incompatible with per-subject DEK crypto-shredding and `< 200ms`/`300ms` SLAs). Permit OpenPGP file-level encryption/signing **strictly as a transitional boundary control** for legacy SFTP partner batch drops inside `partner-gateway-acl-service`, retiring as partners migrate to REST/TLS 1.3.
 
 ---
