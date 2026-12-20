@@ -1,5 +1,5 @@
 # ProtectYou Insurance — Binding Non-Functional Requirements Matrix
-# Single Source of Truth (SSOT) for NFR-01 through NFR-08
+# Single Source of Truth (SSOT) for NFR-01-Availability-99.9 through NFR-08-PII-Field-Encryption
 # Baseline locked in Phase 0 prior to ADR-001..ADR-007 drafting.
 
 metadata:
@@ -18,7 +18,7 @@ metadata:
     architecture_style_mandate: "Microservices (event-driven + API-first)"
 
 nfrs:
-  - id: "NFR-01"
+  - id: "NFR-01-Availability-99.9"
     category: "Availability"
     requirement: "99.9% availability for the claims submission API"
     notes: "Excludes planned maintenance windows"
@@ -40,7 +40,7 @@ nfrs:
     primary_deliverables: ["D1", "D2", "D4"]
     verification_method: "Synthetic multi-probe availability SLI monitoring + Chaos Engineering AZ failure & downstream dependency blackout drills"
 
-  - id: "NFR-02"
+  - id: "NFR-02-Throughput-500-Concurrent"
     category: "Throughput"
     requirement: "Process 500 concurrent claim submissions without degradation"
     notes: "Peak load modelled on storm (CAT) events"
@@ -63,7 +63,7 @@ nfrs:
     primary_deliverables: ["D1", "D2", "D4", "D5"]
     verification_method: "k6 / Azure Load Testing CAT-storm simulation (500 concurrent virtual users sustained for 30+ mins) in pre-prod CI/CD gate"
 
-  - id: "NFR-03"
+  - id: "NFR-03-Read-Latency-200ms"
     category: "Latency"
     requirement: "API response time <= 200ms at P95 for read operations"
     notes: "Measured at API gateway"
@@ -89,7 +89,7 @@ nfrs:
     primary_deliverables: ["D1", "D2", "D5"]
     verification_method: "APIM OpenTelemetry latency histogram SLI + CI/CD fitness-function latency gate under realistic read/write concurrency"
 
-  - id: "NFR-04"
+  - id: "NFR-04-DR-RTO4h-RPO1h"
     category: "DR"
     requirement: "RTO <= 4 hours; RPO <= 1 hour for the claims submission service"
     notes: "Single-region failover target"
@@ -113,7 +113,7 @@ nfrs:
     primary_deliverables: ["D4", "D5"]
     verification_method: "Automated quarterly/annual GameDay chaos failover test measuring time-to-healthy-API (<= 4h) and transaction/event loss (<= 1h)"
 
-  - id: "NFR-05"
+  - id: "NFR-05-Zero-Trust-Security"
     category: "Security"
     requirement: "Zero-trust security model; all service-to-service calls authenticated and authorised"
     notes: "No implicit network trust"
@@ -138,7 +138,7 @@ nfrs:
     primary_deliverables: ["D2", "D3", "D4"]
     verification_method: "OPA/Azure Policy compliance checks + automated penetration/policy tests verifying strict mTLS rejection of plaintext/unsigned requests"
 
-  - id: "NFR-06"
+  - id: "NFR-06-Fraud-Latency-300ms"
     category: "Latency"
     requirement: "Fraud scoring response <= 300ms for real-time claim adjudication path"
     notes: "ML model inference included"
@@ -165,7 +165,7 @@ nfrs:
     primary_deliverables: ["D1", "D2", "D5"]
     verification_method: "Dedicated fraud scoring latency benchmark under 500 concurrent FNOL burst + model inference profiling in CI"
 
-  - id: "NFR-07"
+  - id: "NFR-07-Retention-10yr-Audit"
     category: "Compliance"
     requirement: "Claims data retained for 10 years; audit log immutable"
     notes: "Regulatory requirement across all markets"
@@ -188,7 +188,7 @@ nfrs:
     primary_deliverables: ["D3", "D5"]
     verification_method: "WORM policy verification, hash-chain integrity check, and simulated GDPR erasure + SOX ledger reconciliation audit"
 
-  - id: "NFR-08"
+  - id: "NFR-08-PII-Field-Encryption"
     category: "Security"
     requirement: "Full PII encryption at rest and in transit; field-level encryption for sensitive claim data"
     notes: "GDPR-equivalent compliance"
@@ -216,17 +216,17 @@ nfrs:
 
 open_ambiguities_to_lock:
   - id: "AMB-01"
-    related_nfr: "NFR-02"
+    related_nfr: "NFR-02-Throughput-500-Concurrent"
     question: "Does '500 concurrent claim submissions' represent 500 simultaneous open client requests (e.g., ~500-1,000 req/s peak burst) or 500 submissions/minute?"
     proposed_baseline_resolution: "Design for the stricter interpretation: 500 simultaneous in-flight FNOL submissions (~500+ req/s sustained intake burst during CAT storm events), ensuring generous headroom over ~2,329 avg daily claims."
     lock_in_adr: "ADR-001, ADR-007"
   - id: "AMB-02"
-    related_nfr: "NFR-04"
-    question: "NFR-04 specifies 'Single-region failover target' while ProtectYou operates across 6 regional markets."
+    related_nfr: "NFR-04-DR-RTO4h-RPO1h"
+    question: "NFR-04-DR-RTO4h-RPO1h specifies 'Single-region failover target' while ProtectYou operates across 6 regional markets."
     proposed_baseline_resolution: "Clarify primary Azure region (3 Availability Zones for local HA) + Azure paired-region DR failover (meeting RTO <= 4h, RPO <= 1h) within the same overarching geopolitical/regulatory boundary unless a specific market legally mandates in-country residency (to be explicitly stated in `00-specs/market-assumptions.md`)."
     lock_in_adr: "ADR-007"
   - id: "AMB-03"
-    related_nfr: "NFR-03, NFR-06"
-    question: "Does NFR-03 (<= 200ms P95 read) apply to PolicyMaster lookups and document retrieval?"
+    related_nfr: "NFR-03-Read-Latency-200ms, NFR-06-Fraud-Latency-300ms"
+    question: "Does NFR-03-Read-Latency-200ms (<= 200ms P95 read) apply to PolicyMaster lookups and document retrieval?"
     proposed_baseline_resolution: "Yes for claims read endpoints served via Azure-local CQRS projections and PolicySnapshot read store; cold legacy DMS/PolicyMaster fallback paths are explicitly isolated behind async workflows or circuit-broken edge cases."
     lock_in_adr: "ADR-003, ADR-004"

@@ -216,7 +216,7 @@ domains:
           target_artifacts: ["D4", "ADR-007"]
           status: "pending"
         - id: "INF-B4"
-          indicator: "DR regions identified with RTO/RPO claims made (NFR-04)"
+          indicator: "DR regions identified with RTO/RPO claims made (NFR-04-DR-RTO4h-RPO1h)"
           target_artifacts: ["D4", "ADR-007"]
           status: "pending"
         - id: "INF-B5"
@@ -274,7 +274,7 @@ domains:
     indicators:
       bronze:
         - id: "SEC-B1"
-          indicator: "Zero-trust named and described (NFR-05)"
+          indicator: "Zero-trust named and described (NFR-05-Zero-Trust-Security)"
           target_artifacts: ["D3"]
           status: "pending"
         - id: "SEC-B2"
@@ -282,7 +282,7 @@ domains:
           target_artifacts: ["D3", "D2"]
           status: "pending"
         - id: "SEC-B3"
-          indicator: "Encryption at rest and in transit addressed (NFR-08)"
+          indicator: "Encryption at rest and in transit addressed (NFR-08-PII-Field-Encryption)"
           target_artifacts: ["D3"]
           status: "pending"
         - id: "SEC-B4"
@@ -360,12 +360,12 @@ domains:
           target_artifacts: ["D5", "ADR-005"]
           status: "pending"
         - id: "DAT-B5"
-          indicator: "10-year retention addressed (NFR-07)"
+          indicator: "10-year retention addressed (NFR-07-Retention-10yr-Audit)"
           target_artifacts: ["D5", "ADR-004"]
           status: "pending"
       silver:
         - id: "DAT-S1"
-          indicator: "Database partitioning or sharding strategy for NFR-02 write throughput"
+          indicator: "Database partitioning or sharding strategy for NFR-02-Throughput-500-Concurrent write throughput"
           target_artifacts: ["D5", "ADR-004"]
           status: "pending"
         - id: "DAT-S2"
@@ -377,7 +377,7 @@ domains:
           target_artifacts: ["D5", "ADR-004"]
           status: "pending"
         - id: "DAT-S4"
-          indicator: "Feature store design for real-time fraud scoring under 300ms (NFR-06)"
+          indicator: "Feature store design for real-time fraud scoring under 300ms (NFR-06-Fraud-Latency-300ms)"
           target_artifacts: ["D5", "ADR-005"]
           status: "pending"
         - id: "DAT-S5"

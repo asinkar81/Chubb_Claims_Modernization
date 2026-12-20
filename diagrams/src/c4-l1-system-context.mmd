@@ -9,7 +9,7 @@ flowchart TB
         PER07["PER-07-Finance-Compliance-Regulator<br/>[Person/External: Finance, DPO & 6 Regulators]<br/>SOX, GDPR & Statutory Reporting"]
     end
 
-    TargetPlatform["ProtectYou Modernised Claims Platform<br/>[Software System: Microsoft Azure Microservices]<br/>4 Squads / 5 Bounded Contexts<br/>99.9% API (NFR-01) | 500 CAT Concurrent (NFR-02)<br/>&lt;=200ms Read P95 (NFR-03) | &lt;=300ms Fraud (NFR-06)"]
+    TargetPlatform["ProtectYou Modernised Claims Platform<br/>[Software System: Microsoft Azure Microservices]<br/>4 Squads / 5 Bounded Contexts<br/>99.9% API (NFR-01-Availability-99.9) | 500 CAT Concurrent (NFR-02-Throughput-500-Concurrent)<br/>&lt;=200ms Read P95 (NFR-03-Read-Latency-200ms) | &lt;=300ms Fraud (NFR-06-Fraud-Latency-300ms)"]
 
     subgraph External_Partners["External Ecosystem Partners"]
         PER05["PER-05-Repairer-Surveyor<br/>[External: Repairers & Surveyors]<br/>REST/Webhooks + Transitional SFTP"]
@@ -22,6 +22,7 @@ flowchart TB
         CRM["Contact Center (CCaaS/Genesys) & CRM<br/>[External Systems — As-Is]<br/>Agent Desktop, SMS/Email/Push"]
         SalesBroker["Sales / Broker Portal & Commissions<br/>[External Systems — As-Is]<br/>Claim Status & Loss-Ratio Feeds"]
         EDW["Enterprise Data Warehouse (EDW)<br/>[External System — As-Is]<br/>Cross-Enterprise BI & Actuarial"]
+        Consent["Enterprise Consent & Privacy Hub<br/>[External System — As-Is]<br/>DSAR Intake & SubjectErasureRequested"]
         ERP["Enterprise ERP / GL & Payment Rails<br/>[External System — As-Is]<br/>INDEMNITY/ALAE Payouts & SOX GL"]
         TransitionalLegacy["ClaimsCore & Legacy DMS<br/>[Transitional Estate: 18-Month Sunset]<br/>Java EE + SQL Server + API-less DMS"]
     end
@@ -35,11 +36,12 @@ flowchart TB
     TargetPlatform <-->|"OAuth2 Client Creds / mTLS (Transitional SFTP)<br/>Dispatches, Estimates & Invoices"| PER05
     TargetPlatform <-->|"Entra B2B OAuth2 / mTLS<br/>Litigation Notices, ALAE, Recoveries (JRN-05)"| PER06
 
-    TargetPlatform -->|"OIDC Token Validation & Workload Identity (NFR-05)"| Entra
+    TargetPlatform -->|"OIDC Token Validation & Workload Identity (NFR-05-Zero-Trust-Security)"| Entra
     PolicyMaster -->|"ExpressRoute: CDC/ETL Sync + CB Fallback<br/>Bitemporal Policy & Billing Status"| TargetPlatform
     TargetPlatform -->|"APIM Read/FNOL APIs & Status Events"| CRM
     TargetPlatform -->|"APIM Broker Read APIs & Loss-Ratio Data Products"| SalesBroker
     TargetPlatform -->|"Purview-Cataloged Medallion Gold Feeds"| EDW
+    Consent -->|"SubjectErasureRequested (JRN-06-GDPR-Erasure-Retention)"| TargetPlatform
     TargetPlatform <-->|"Idempotent Payment API & Daily SOX Recon"| ERP
     TargetPlatform <-->|"ExpressRoute: Strangler ACL (Echo-Suppressed) & DMS Read ACL"| TransitionalLegacy
 
@@ -49,5 +51,5 @@ flowchart TB
     classDef transitional fill:#fef3c7,stroke:#b45309,stroke-width:1.5px,color:#111827
     class TargetPlatform target
     class PER01,PER02,PER03,PER04,PER07 actor
-    class PER05,PER06,Entra,PolicyMaster,CRM,SalesBroker,EDW,ERP external
+    class PER05,PER06,Entra,PolicyMaster,CRM,SalesBroker,EDW,Consent,ERP external
     class TransitionalLegacy transitional

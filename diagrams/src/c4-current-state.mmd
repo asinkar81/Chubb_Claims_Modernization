@@ -12,7 +12,7 @@ flowchart TB
     end
 
     subgraph OnPrem_DC["ProtectYou On-Premises Data Center (Single-Region Deployment — No Multi-AZ/DR)"]
-        ClaimsCore["ClaimsCore Monolith<br/>[Container: Java EE 2009]<br/>Coupled FNOL, Adjudication, Ledger & UI<br/>Bottleneck: Fails NFR-02 (500 CAT concurrent)"]
+        ClaimsCore["ClaimsCore Monolith<br/>[Container: Java EE 2009]<br/>Coupled FNOL, Adjudication, Ledger & UI<br/>Bottleneck: Fails NFR-02-Throughput-500-Concurrent (500 CAT concurrent)"]
         ClaimsDB[("ClaimsCore DB<br/>[Database: SQL Server 2016]<br/>Single-node lock contention<br/>No field-level crypto-shredding")]
         PolicyMaster["PolicyMaster<br/>[System: COBOL Mainframe]<br/>System of Record + Billing Status"]
         LegacyDMS[("Legacy On-Prem DMS<br/>[Storage: Proprietary File/DB]<br/>No API Layer")]
@@ -23,7 +23,7 @@ flowchart TB
 
     PER01 -->|"Phone / Web Portal"| PER02
     PER02 -->|"Monolithic UI (No STP)"| ClaimsCore
-    PER03 -->|"Manual Review & Fraud Check (Violates NFR-06)"| ClaimsCore
+    PER03 -->|"Manual Review & Fraud Check (Violates NFR-06-Fraud-Latency-300ms)"| ClaimsCore
     PER04 -->|"Spreadsheet / Email Escalations"| PER03
 
     ClaimsCore -->|"JDBC (Coupled Schema)"| ClaimsDB

@@ -41,7 +41,7 @@ flowchart TB
         PGAdj[("PostgreSQL: claims_adjudication<br/>claim_event_stream, claim_read_view")]
         PGLedger[("PostgreSQL: claims_ledger<br/>append-only ledger_entries, sox_recon")]
         PGPartner[("PostgreSQL: partner_ecosystem<br/>partner_directory, dispatches")]
-        BlobWORM[("Azure Blob Storage (WORM)<br/>Docs & 10-Yr Archive (NFR-07)")]
+        BlobWORM[("Azure Blob Storage (WORM)<br/>Docs & 10-Yr Archive (NFR-07-Retention-10yr-Audit)")]
         Redis[("Azure Cache for Redis Enterprise<br/>CQRS Cache & Online Feature Store")]
         Lakehouse[("ADLS Gen2 + Delta Lake<br/>Medallion Data Products + Purview")]
     end
@@ -60,8 +60,8 @@ flowchart TB
     end
 
     AFD -->|"TLS 1.3"| APIM
-    APIM -->|"mTLS (NFR-05)"| FNOL
-    APIM -->|"mTLS (NFR-03 &lt;=200ms)"| AdjQuery
+    APIM -->|"mTLS (NFR-05-Zero-Trust-Security)"| FNOL
+    APIM -->|"mTLS (NFR-03-Read-Latency-200ms &lt;=200ms)"| AdjQuery
     APIM -->|"mTLS"| DocSvc
     APIM -->|"mTLS"| PartnerACL
 
@@ -77,7 +77,7 @@ flowchart TB
     FraudStream --> Lakehouse
     PartnerACL --> PGPartner
 
-    AdjCmd -->|"Sync gRPC (&lt;=280ms CB, NFR-06)"| FraudSvc
+    AdjCmd -->|"Sync gRPC (&lt;=280ms CB, NFR-06-Fraud-Latency-300ms)"| FraudSvc
     FNOL & AdjCmd & LedgerSvc & FraudStream & PartnerACL <-->|"Async Events (Zero PII Headers)"| Kafka
     Kafka --- SchemaReg
 
@@ -89,7 +89,7 @@ flowchart TB
     Kafka -->|"Status Events"| CRM
     PartnerACL <-->|"OAuth2/mTLS & Transitional SFTP"| Partners
 
-    AKS -.->|"DEK Wrap/Unwrap & Shred (NFR-08)"| KeyVault
+    AKS -.->|"DEK Wrap/Unwrap & Shred (NFR-08-PII-Field-Encryption)"| KeyVault
     AKS & APIM & Kafka -.->|"OTel Traceparent + Sentinel KQL"| Observability
 
     classDef sq1 fill:#ecfdf5,stroke:#047857,stroke-width:1.5px,color:#111827

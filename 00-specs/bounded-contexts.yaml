@@ -17,12 +17,12 @@ team_topology:
       name: "Intake, Policy & Documents Squad"
       headcount: 15
       owned_contexts: ["claims-intake"]
-      mission: "High-availability FNOL capture (NFR-01/NFR-02), bitemporal Date-of-Loss coverage checks via PolicyMaster ACL, document ingestion, and transitional ClaimsCore strangler routing."
+      mission: "High-availability FNOL capture (NFR-01-Availability-99.9/NFR-02-Throughput-500-Concurrent), bitemporal Date-of-Loss coverage checks via PolicyMaster ACL, document ingestion, and transitional ClaimsCore strangler routing."
     - id: "squad-2"
       name: "Adjudication & Workflow Squad"
       headcount: 15
       owned_contexts: ["claims-adjudication"]
-      mission: "Authoritative claim lifecycle state machine, 80/15/5 STP vs adjuster workbench orchestration, CQRS read projections (NFR-03), and immutable event-sourced audit trail (NFR-07)."
+      mission: "Authoritative claim lifecycle state machine, 80/15/5 STP vs adjuster workbench orchestration, CQRS read projections (NFR-03-Read-Latency-200ms), and immutable event-sourced audit trail (NFR-07-Retention-10yr-Audit)."
     - id: "squad-3"
       name: "Financial Ledger & Recoveries Squad"
       headcount: 15
@@ -32,7 +32,7 @@ team_topology:
       name: "Fraud Intelligence & Partner Ecosystem Squad"
       headcount: 15
       owned_contexts: ["fraud-intelligence", "partner-ecosystem"]
-      mission: "Pod A (~8 eng): <=300ms real-time fraud scoring (NFR-06), feature store & analytical data products. Pod B (~7 eng): API-first Partner Network ACL (repairers, legal, regulators)."
+      mission: "Pod A (~8 eng): <=300ms real-time fraud scoring (NFR-06-Fraud-Latency-300ms), feature store & analytical data products. Pod B (~7 eng): API-first Partner Network ACL (repairers, legal, regulators)."
 
 acord_semantic_alignment:
   strategy: >
@@ -86,7 +86,7 @@ bounded_contexts:
       - name: "ClaimDocument"
         root_id: "document_id"
         invariants:
-          - "Immutable SHA-256 digest recorded at upload; Blob WORM retention respects 10-year mandate (NFR-07)."
+          - "Immutable SHA-256 digest recorded at upload; Blob WORM retention respects 10-year mandate (NFR-07-Retention-10yr-Audit)."
     published_domain_events:
       - "FNOLSubmitted"
       - "FNOLSupplemented"
@@ -100,7 +100,7 @@ bounded_contexts:
       - "ClaimOpened"
       - "ClaimClosed"
       - "SubjectErasureRequested"
-    nfr_responsibilities: ["NFR-01", "NFR-02", "NFR-03", "NFR-04", "NFR-07", "NFR-08"]
+    nfr_responsibilities: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-03-Read-Latency-200ms", "NFR-04-DR-RTO4h-RPO1h", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
     primary_personas: ["PER-01-Claimant", "PER-02-Intake-Agent", "PER-05-Repairer-Surveyor"]
     primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-02-CAT-Storm-Intake", "JRN-06-GDPR-Erasure-Retention"]
 
@@ -112,7 +112,7 @@ bounded_contexts:
       - name: "claims-adjudication-command-service"
         role: "Write-side claim lifecycle state machine, saga/process orchestration, 80/15/5 STP routing, and human-attribution enforcement for coverage denials & manual overrides."
       - name: "claims-query-projection-service"
-        role: "CQRS read-side projection optimized for <= 200ms P95 GET /v1/claims/* responses (NFR-03) and adjuster workbench dashboards."
+        role: "CQRS read-side projection optimized for <= 200ms P95 GET /v1/claims/* responses (NFR-03-Read-Latency-200ms) and adjuster workbench dashboards."
     owned_data:
       primary_store: "Azure Database for PostgreSQL Flexible Server (claims_adjudication schema — append-only event stream + CQRS read views)"
       cache_store: "Azure Cache for Redis Enterprise (hot claim summaries & session/DEK cache)"
@@ -127,7 +127,7 @@ bounded_contexts:
         invariants:
           - "State transitions follow strict P&C lifecycle: FNOL -> Opened -> Assessment -> [STP_Approved | Adjuster_Review] -> Settled -> Closed -> (optional Reopened for tail litigation)."
           - "80/15/5 Rule: Straightforward claims (low severity, low fraud score, clear coverage) may trigger StraightThroughApproved; CoverageDenied and high-value overrides MUST carry an authenticated licensed adjuster actor_id (never system-attributed)."
-          - "Every state transition appends an immutable AuditEvent linked to correlation_id and actor_id (NFR-07)."
+          - "Every state transition appends an immutable AuditEvent linked to correlation_id and actor_id (NFR-07-Retention-10yr-Audit)."
       - name: "DamageAssessment"
         root_id: "assessment_id"
         invariants:
@@ -149,7 +149,7 @@ bounded_contexts:
       - "LegalNoticeReceived"
       - "ReserveSet"
       - "PaymentIssued"
-    nfr_responsibilities: ["NFR-01", "NFR-03", "NFR-04", "NFR-07", "NFR-08"]
+    nfr_responsibilities: ["NFR-01-Availability-99.9", "NFR-03-Read-Latency-200ms", "NFR-04-DR-RTO4h-RPO1h", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
     primary_personas: ["PER-01-Claimant", "PER-03-Claims-Adjuster", "PER-04-SIU-Investigator", "PER-06-Legal-Recovery-Partner"]
     primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-03-Adjuster-Adjudication", "JRN-04-Fraud-Escalation-SIU", "JRN-05-Litigation-Recovery", "JRN-06-GDPR-Erasure-Retention"]
 
@@ -196,7 +196,7 @@ bounded_contexts:
         invariants:
           - "Immutable append-only ledger: corrections use compensating entries (PAYMENT_VOIDED), never row mutation."
           - "Strict separation of INDEMNITY vs ALAE vs ULAE_ALLOCATION across all reserves and payments."
-          - "Non-PII financial ledger entries persist for 10 years (NFR-07) independently of GDPR subject PII erasure (subject_id crypto-shredded)."
+          - "Non-PII financial ledger entries persist for 10 years (NFR-07-Retention-10yr-Audit) independently of GDPR subject PII erasure (subject_id crypto-shredded)."
           - "Reserve approvals and payouts above STP cap require human adjuster/supervisor authority (SOX SoD)."
       - name: "PaymentInstruction"
         root_id: "payment_id"
@@ -220,7 +220,7 @@ bounded_contexts:
       - "ClaimSettled"
       - "ClaimReopened"
       - "PartnerInvoiceApproved"
-    nfr_responsibilities: ["NFR-04", "NFR-05", "NFR-07", "NFR-08"]
+    nfr_responsibilities: ["NFR-04-DR-RTO4h-RPO1h", "NFR-05-Zero-Trust-Security", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
     primary_personas: ["PER-03-Claims-Adjuster", "PER-05-Repairer-Surveyor", "PER-06-Legal-Recovery-Partner", "PER-07-Finance-Compliance-Regulator"]
     primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-02-CAT-Storm-Intake", "JRN-03-Adjuster-Adjudication", "JRN-05-Litigation-Recovery", "JRN-06-GDPR-Erasure-Retention"]
 
@@ -230,7 +230,7 @@ bounded_contexts:
     lifecycle_stage: "Real-Time Fraud Scoring (<= 300ms), Streaming Feature Hydration, Async Ring Detection, Domain Data Products"
     deployment_units:
       - name: "fraud-scoring-service"
-        role: "Low-latency synchronous gRPC/REST inference service (ONNX runtime + rules overlay) meeting NFR-06 <= 300ms."
+        role: "Low-latency synchronous gRPC/REST inference service (ONNX runtime + rules overlay) meeting NFR-06-Fraud-Latency-300ms <= 300ms."
       - name: "fraud-feature-stream-processor"
         role: "Kafka/Flink or AKS streaming consumer updating Redis online feature store & triggering async network/ring re-scoring."
     owned_data:
@@ -241,9 +241,9 @@ bounded_contexts:
       - name: "FraudEvaluation"
         root_id: "evaluation_id"
         invariants:
-          - "Online inference + feature lookup MUST complete within 280ms circuit-breaker budget (NFR-06 <= 300ms SLA)."
+          - "Online inference + feature lookup MUST complete within 280ms circuit-breaker budget (NFR-06-Fraud-Latency-300ms <= 300ms SLA)."
           - "Returns deterministic score (0-1000), risk tier (LOW/MEDIUM/HIGH), and explainable reason codes (SIU referral never auto-denies coverage)."
-          - "Degrades gracefully to FRAUD_SCORE_PENDING_ASYNC without dropping FNOL intake under CAT spikes (NFR-02)."
+          - "Degrades gracefully to FRAUD_SCORE_PENDING_ASYNC without dropping FNOL intake under CAT spikes (NFR-02-Throughput-500-Concurrent)."
     published_domain_events:
       - "FraudScored"
       - "FraudHighRiskFlagged"
@@ -254,7 +254,7 @@ bounded_contexts:
       - "RepairEstimateReceived"
       - "PaymentIssued"
       - "SubjectErasureRequested"
-    nfr_responsibilities: ["NFR-02", "NFR-06", "NFR-07", "NFR-08"]
+    nfr_responsibilities: ["NFR-02-Throughput-500-Concurrent", "NFR-06-Fraud-Latency-300ms", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
     primary_personas: ["PER-04-SIU-Investigator", "PER-03-Claims-Adjuster", "PER-07-Finance-Compliance-Regulator"]
     primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-04-Fraud-Escalation-SIU"]
 
@@ -289,7 +289,7 @@ bounded_contexts:
       - "StraightThroughApproved"
       - "PaymentIssued"
       - "ClaimClosed"
-    nfr_responsibilities: ["NFR-01", "NFR-02", "NFR-05", "NFR-08"]
+    nfr_responsibilities: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-05-Zero-Trust-Security", "NFR-08-PII-Field-Encryption"]
     primary_personas: ["PER-05-Repairer-Surveyor", "PER-06-Legal-Recovery-Partner", "PER-07-Finance-Compliance-Regulator", "PER-03-Claims-Adjuster"]
     primary_journeys: ["JRN-01-STP-Claims-Intake", "JRN-02-CAT-Storm-Intake", "JRN-03-Adjuster-Adjudication", "JRN-05-Litigation-Recovery"]
 
@@ -297,11 +297,11 @@ cross_cutting_platform_capabilities:
   owner_model: "Enterprise Platform Engineering team (shared multi-tenant Azure Landing Zone, shared AKS control plane & shared Enterprise Kafka cluster) + Cross-Squad Platform/Security Guild (earmarked Claims quotas/pools)"
   components:
     - name: "Azure API Management (APIM)"
-      role: "North-south ingress, OAuth2/OIDC JWT validation, rate limiting, API versioning & deprecation headers, NFR-03 P95 telemetry."
+      role: "North-south ingress, OAuth2/OIDC JWT validation, rate limiting, API versioning & deprecation headers, NFR-03-Read-Latency-200ms P95 telemetry."
     - name: "Event Backbone (Apache Kafka / Confluent Cloud on Azure or Azure Event Hubs for Kafka — locked in ADR-001)"
       role: "Partitioned async backbone, Schema Registry (BACKWARD_TRANSITIVE), DLQs."
     - name: "Microsoft Entra ID + Azure Key Vault (Managed HSM)"
-      role: "Workload identities, RBAC/SoD, CMK & per-subject DEK envelope encryption (NFR-05, NFR-08)."
+      role: "Workload identities, RBAC/SoD, CMK & per-subject DEK envelope encryption (NFR-05-Zero-Trust-Security, NFR-08-PII-Field-Encryption)."
     - name: "AKS Service Mesh + Microsoft Sentinel"
       role: "Strict east-west mTLS, NSG/Private Endpoint microsegmentation, SIEM KQL detection rules."
 

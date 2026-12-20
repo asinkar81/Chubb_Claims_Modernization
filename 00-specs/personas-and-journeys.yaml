@@ -17,7 +17,7 @@ personas:
       - "Submit FNOL quickly via web/mobile portal, even during CAT storm surges."
       - "Upload staggered photos/documents over 24-72 hours and track real-time claim status."
       - "Receive same-day payout for straightforward claims and exercise GDPR privacy/erasure rights."
-    key_nfrs: ["NFR-01", "NFR-02", "NFR-03", "NFR-08"]
+    key_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-03-Read-Latency-200ms", "NFR-08-PII-Field-Encryption"]
 
   - id: "PER-02-Intake-Agent"
     name: "FNOL Intake / Contact Center Agent"
@@ -27,7 +27,7 @@ personas:
     goals:
       - "Capture phone-assisted FNOL rapidly with incomplete initial details during peak CAT events."
       - "Verify coverage on exact Date of Loss via PolicySnapshot (with circuit-broken same-day-inception fallback)."
-    key_nfrs: ["NFR-01", "NFR-02", "NFR-03"]
+    key_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-03-Read-Latency-200ms"]
 
   - id: "PER-03-Claims-Adjuster"
     name: "Licensed Claims Adjuster (Tier 1 & Senior / Complex)"
@@ -41,7 +41,7 @@ personas:
     sox_and_compliance_constraints:
       - "Coverage denials (CoverageDenied) and above-threshold reserve approvals MUST carry authenticated human actor_id."
       - "Subject to SOX Separation of Duties (SoD) maker-checker controls for high-value payouts."
-    key_nfrs: ["NFR-03", "NFR-05", "NFR-07", "NFR-08"]
+    key_nfrs: ["NFR-03-Read-Latency-200ms", "NFR-05-Zero-Trust-Security", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
 
   - id: "PER-04-SIU-Investigator"
     name: "Special Investigations Unit (SIU) / Fraud Investigator"
@@ -52,7 +52,7 @@ personas:
       - "Review HIGH fraud score referrals (FraudHighRiskFlagged) and async cross-claim ring alerts (FraudRingAlertRaised)."
       - "Inspect explainable ML feature attributions without delaying low-risk STP payouts."
       - "Apply fraud/legal holds to prevent premature DEK destruction under GDPR erasure requests."
-    key_nfrs: ["NFR-05", "NFR-06", "NFR-07", "NFR-08"]
+    key_nfrs: ["NFR-05-Zero-Trust-Security", "NFR-06-Fraud-Latency-300ms", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
 
   - id: "PER-05-Repairer-Surveyor"
     name: "Repairer & Independent Field Surveyor Partner"
@@ -62,7 +62,7 @@ personas:
     goals:
       - "Receive structured RepairerAssigned dispatches and submit itemized DamageEstimate payloads."
       - "Submit completion invoices routed accurately to INDEMNITY (repair work) or ALAE (independent surveyor fees)."
-    key_nfrs: ["NFR-01", "NFR-02", "NFR-05", "NFR-08"]
+    key_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-05-Zero-Trust-Security", "NFR-08-PII-Field-Encryption"]
 
   - id: "PER-06-Legal-Recovery-Partner"
     name: "External Legal Counsel & Recovery Vendor"
@@ -73,7 +73,7 @@ personas:
       - "Manage litigated claims (including post-closure ClaimReopened events) and submit legal fee invoices (ALAE)."
       - "Coordinate salvage disposal (SALVAGE_RECOVERY) and third-party subrogation (SUBROGATION_RECOVERY)."
       - "Enforce active legal_hold_flag blocking automated PII crypto-shredding."
-    key_nfrs: ["NFR-05", "NFR-07", "NFR-08"]
+    key_nfrs: ["NFR-05-Zero-Trust-Security", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
 
   - id: "PER-07-Finance-Compliance-Regulator"
     name: "Finance Controller, Compliance/DPO & Market Regulator"
@@ -84,7 +84,7 @@ personas:
       - "Reconcile INDEMNITY, ALAE, ULAE_ALLOCATION, and recoveries against ClaimsCore/General Ledger (SOX ITGCs)."
       - "Execute GDPR subject erasure via per-subject DEK destruction while preserving 10-year WORM financial & audit logs."
       - "Deliver statutory regulatory reports and open-lineage (Purview) auditability across all 6 markets."
-    key_nfrs: ["NFR-05", "NFR-07", "NFR-08"]
+    key_nfrs: ["NFR-05-Zero-Trust-Security", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
 
 claims_journeys:
   - id: "JRN-01-STP-Claims-Intake"
@@ -103,7 +103,7 @@ claims_journeys:
       - step: 3
         persona: "System (ML Inference)"
         context: "fraud-intelligence"
-        action: "Evaluates online Redis features + ML model within <= 300ms SLA (NFR-06); emits FraudScored (LOW)."
+        action: "Evaluates online Redis features + ML model within <= 300ms SLA (NFR-06-Fraud-Latency-300ms); emits FraudScored (LOW)."
       - step: 4
         persona: "System (STP Engine)"
         context: "claims-adjudication"
@@ -112,11 +112,11 @@ claims_journeys:
         persona: "System / PER-05-Repairer-Surveyor"
         context: "claims-ledger & partner-ecosystem"
         action: "Sets initial reserve (ReserveSet), nets DEDUCTIBLE, disburses INDEMNITY payout (PaymentIssued), and closes claim (ClaimClosed)."
-    nfrs_exercised: ["NFR-01", "NFR-03", "NFR-06", "NFR-07", "NFR-08"]
+    nfrs_exercised: ["NFR-01-Availability-99.9", "NFR-03-Read-Latency-200ms", "NFR-06-Fraud-Latency-300ms", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
 
   - id: "JRN-02-CAT-Storm-Intake"
     name: "Catastrophe (CAT) Storm Surge & Staggered Evidence Intake"
-    target_outcome: "Absorb 500 concurrent FNOL submissions (NFR-02) with zero dropped claims and accept staggered documents over 24-72h."
+    target_outcome: "Absorb 500 concurrent FNOL submissions (NFR-02-Throughput-500-Concurrent) with zero dropped claims and accept staggered documents over 24-72h."
     personas_involved: ["PER-01-Claimant", "PER-02-Intake-Agent", "PER-05-Repairer-Surveyor", "PER-03-Claims-Adjuster"]
     lifecycle_flow:
       - step: 1
@@ -131,7 +131,7 @@ claims_journeys:
         persona: "PER-05-Repairer-Surveyor / PER-03-Claims-Adjuster"
         context: "partner-ecosystem & claims-ledger"
         action: "Field surveyor dispatched (ALAE) and repairer submits DamageEstimate (RepairEstimateReceived); adjuster updates reserve (ReserveAdjusted)."
-    nfrs_exercised: ["NFR-01", "NFR-02", "NFR-04", "NFR-08"]
+    nfrs_exercised: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-04-DR-RTO4h-RPO1h", "NFR-08-PII-Field-Encryption"]
 
   - id: "JRN-03-Adjuster-Adjudication"
     name: "Adjuster-Managed Complex Claim, Reserve Governance & Coverage Denial (~15%/~5%)"
@@ -145,12 +145,12 @@ claims_journeys:
       - step: 2
         persona: "PER-03-Claims-Adjuster"
         context: "claims-adjudication"
-        action: "Reads unified claim_read_view (<= 200ms P95, NFR-03) including Date-of-Loss PolicySnapshot, estimates, and fraud reason codes."
+        action: "Reads unified claim_read_view (<= 200ms P95, NFR-03-Read-Latency-200ms) including Date-of-Loss PolicySnapshot, estimates, and fraud reason codes."
       - step: 3
         persona: "PER-03-Claims-Adjuster"
         context: "claims-adjudication & claims-ledger"
         action: "Either approves above-cap ReserveSet/ReserveAdjusted (SOX maker-checker) -> ClaimSettled -> PaymentIssued, OR issues human-attributed CoverageDenied (actor_id immutable in claim_event_stream)."
-    nfrs_exercised: ["NFR-03", "NFR-05", "NFR-07", "NFR-08"]
+    nfrs_exercised: ["NFR-03-Read-Latency-200ms", "NFR-05-Zero-Trust-Security", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
 
   - id: "JRN-04-Fraud-Escalation-SIU"
     name: "Real-Time Fraud Escalation, SIU Investigation & Async Ring Detection"
@@ -169,7 +169,7 @@ claims_journeys:
         persona: "PER-04-SIU-Investigator / PER-03-Claims-Adjuster"
         context: "claims-adjudication"
         action: "SIU places legal/fraud hold or clears claim back to PER-03-Claims-Adjuster for standard adjudication."
-    nfrs_exercised: ["NFR-05", "NFR-06", "NFR-07", "NFR-08"]
+    nfrs_exercised: ["NFR-05-Zero-Trust-Security", "NFR-06-Fraud-Latency-300ms", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
 
   - id: "JRN-05-Litigation-Recovery"
     name: "Tail Litigation Reopening, Subrogation & Salvage Recovery"
@@ -188,7 +188,7 @@ claims_journeys:
         persona: "PER-05-Repairer-Surveyor / PER-06-Legal-Recovery-Partner / PER-07-Finance-Compliance-Regulator"
         context: "claims-ledger"
         action: "Salvage proceeds (SALVAGE_RECOVERY) and third-party insurer collections (SUBROGATION_RECOVERY) post to ClaimLedger and reconcile (LedgerReconciled)."
-    nfrs_exercised: ["NFR-05", "NFR-07", "NFR-08"]
+    nfrs_exercised: ["NFR-05-Zero-Trust-Security", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
 
   - id: "JRN-06-GDPR-Erasure-Retention"
     name: "GDPR Subject Erasure vs. 10-Year Financial & Audit Retention"
@@ -206,5 +206,5 @@ claims_journeys:
       - step: 3
         persona: "System"
         context: "claims-ledger & claims-adjudication"
-        action: "Encrypted PII blocks across Kafka, DBs, and WORM archives become permanently unreadable (NFR-08), while non-PII ledger amounts (INDEMNITY/ALAE) and AuditEventStream remain intact for 10 years (NFR-07)."
-    nfrs_exercised: ["NFR-05", "NFR-07", "NFR-08"]
+        action: "Encrypted PII blocks across Kafka, DBs, and WORM archives become permanently unreadable (NFR-08-PII-Field-Encryption), while non-PII ledger amounts (INDEMNITY/ALAE) and AuditEventStream remain intact for 10 years (NFR-07-Retention-10yr-Audit)."
+    nfrs_exercised: ["NFR-05-Zero-Trust-Security", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]

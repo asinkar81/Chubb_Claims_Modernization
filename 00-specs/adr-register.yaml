@@ -16,22 +16,22 @@ adrs:
     status: "proposed"
     decision_question: >
       Which Azure-compatible event backbone should power ProtectYou's async claims workflow,
-      how are topics partitioned to absorb 500 concurrent CAT storm submissions (NFR-02) without
+      how are topics partitioned to absorb 500 concurrent CAT storm submissions (NFR-02-Throughput-500-Concurrent) without
       market_id hot-key bottlenecks, how are event schemas governed, and how do immutable topic
-      envelopes enforce zero plaintext PII in keys/headers/DLQs (NFR-08)?
+      envelopes enforce zero plaintext PII in keys/headers/DLQs (NFR-08-PII-Field-Encryption)?
     options_to_evaluate:
-      - "Shared Enterprise Platform Kafka Cluster (Enterprise-operated Confluent/MSK/Event Hubs with dedicated Claims topic namespaces, SASL_OAUTHBEARER ACLs & guaranteed NFR-02 client throughput quotas)"
+      - "Shared Enterprise Platform Kafka Cluster (Enterprise-operated Confluent/MSK/Event Hubs with dedicated Claims topic namespaces, SASL_OAUTHBEARER ACLs & guaranteed NFR-02-Throughput-500-Concurrent client throughput quotas)"
       - "Dedicated Claims Confluent Cloud on Azure (Managed Apache Kafka + Schema Registry + Private Link)"
       - "Dedicated Azure Event Hubs for Apache Kafka + Azure Schema Registry"
       - "Azure Service Bus Premium + Azure Event Grid"
       - "Self-Managed Apache Kafka (Strimzi) on AKS"
-    impacted_nfrs: ["NFR-01", "NFR-02", "NFR-04", "NFR-05", "NFR-06", "NFR-07", "NFR-08"]
+    impacted_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-04-DR-RTO4h-RPO1h", "NFR-05-Zero-Trust-Security", "NFR-06-Fraud-Latency-300ms", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
     impacted_contexts: ["claims-intake", "claims-adjudication", "claims-ledger", "fraud-intelligence", "partner-ecosystem"]
     impacted_rubric_indicators: ["INT-B2", "INT-S2", "INT-S4", "INT-G3", "INT-G4", "DAT-B2", "DAT-S2"]
     human_challenge_focus: >
       Challenge self-managed Kafka on AKS operational burden for 60 engineers vs. Event Hubs Kafka API gaps
       vs. Confluent Cloud cost vs. shared Enterprise Kafka tenancy (client throughput quotas & topic ACLs
-      to prevent noisy-neighbor throttling during NFR-02 CAT storms); verify partition key uses
+      to prevent noisy-neighbor throttling during NFR-02-Throughput-500-Concurrent CAT storms); verify partition key uses
       claim_id/fnol_id (not market_id alone) and enforce zero plaintext PII in keys, headers, and DLQs.
 
   - id: "ADR-002"
@@ -49,7 +49,7 @@ adrs:
       - "Right-Sized Domain (5 Bounded Contexts across 4 Squads, 8-10 deployable units) + Context-Aligned Multi-Repo (5 context repos + 1 contracts/GitOps repo) + Hybrid Saga + Standardized JVM/Spring Boot 3 (+ Python ML)"
       - "Micro-Domain / Fine-Grained Nano-Services (15+ independent services & 15+ repos across 4 squads)"
       - "Macro-Domain / Modular Monolith on AKS (single deployable unit + strict Monorepo)"
-    impacted_nfrs: ["NFR-01", "NFR-02", "NFR-03", "NFR-05"]
+    impacted_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-03-Read-Latency-200ms", "NFR-05-Zero-Trust-Security"]
     impacted_contexts: ["claims-intake", "claims-adjudication", "claims-ledger", "fraud-intelligence", "partner-ecosystem"]
     impacted_rubric_indicators: ["APP-B1", "APP-S1", "APP-S2", "APP-S4", "APP-G1", "APP-G4", "INT-G3", "BIZ-G1"]
     human_challenge_focus: >
@@ -66,14 +66,14 @@ adrs:
     decision_question: >
       How should ProtectYou sync PolicyMaster (COBOL mainframe) into an Azure-local bitemporal
       PolicySnapshot Operational Data Store (ODS) to verify Date-of-Loss coverage and billing status
-      within <=200ms P95 reads (NFR-03) and isolate mainframe MIPS from 500 concurrent storm bursts
-      (NFR-02)—and which CDC capture vs. stream-translation tooling should be used?
+      within <=200ms P95 reads (NFR-03-Read-Latency-200ms) and isolate mainframe MIPS from 500 concurrent storm bursts
+      (NFR-02-Throughput-500-Concurrent)—and which CDC capture vs. stream-translation tooling should be used?
     options_to_evaluate:
       - "Event-Driven Hybrid ACL: Interim Nightly ETL Bridge -> Target IBM CDC (InfoSphere Data Replication / IIDR) or Mainframe CDC -> Kafka -> policymaster-acl-service (Kafka Streams / consumer) -> Bitemporal PolicySnapshot ODS + circuit-broken CICS/IMS fallback"
       - "Open-Source Debezium Direct Capture (noting Debezium supports Db2 LUW / SQL Server, NOT native COBOL VSAM/IMS or Db2 for z/OS without mid-tier replication)"
       - "Synchronous Real-Time Mainframe Adapter over ExpressRoute (CICS/IMS Gateway on every FNOL)"
       - "Pure Nightly Batch ETL Replication Only (status quo 24h staleness)"
-    impacted_nfrs: ["NFR-01", "NFR-02", "NFR-03"]
+    impacted_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-03-Read-Latency-200ms"]
     impacted_contexts: ["claims-intake", "claims-adjudication"]
     impacted_rubric_indicators: ["INT-S6", "INT-G5", "INT-G6", "BIZ-G1"]
     human_challenge_focus: >
@@ -91,22 +91,23 @@ adrs:
       Which operational databases (PostgreSQL Flexible Server vs. MongoDB vs. Cassandra vs. Cosmos DB)
       satisfy CAP Theorem guarantees (CP financial ledger vs. AP/tunable read scaling) and market_id
       segregation, can Primary-Replica read offloading eliminate CQRS or where is CQRS strictly required
-      (NFR-03 <=200ms), and how does event sourcing reconcile 10-year audit/WORM immutability (NFR-07)
-      with GDPR PII erasure (Crypto-Shredding vs. Log Compaction vs. Topic Rewriting)?
+      (NFR-03-Read-Latency-200ms <=200ms), and how does event sourcing reconcile 10-year audit/WORM immutability (NFR-07-Retention-10yr-Audit)
+      with GDPR PII erasure (Envelope Crypto-Shredding via Key Vault KEK + subject_dek_registry vs. Externalized PII Vault Zero-PII-in-Events vs. Log Compaction vs. Topic Rewriting)?
     options_to_evaluate:
-      - "Disciplined Polyglot: PostgreSQL Flexible Server (range+hash partitioned by market_id/submitted_month/claim_id + RLS + Read Replicas) + Scoped CQRS Read View in claims-adjudication + Strict CP ACID Append-Only Ledger + Redis Enterprise + ADLS Gen2/Blob WORM + Envelope Crypto-Shredding for PII Erasure"
+      - "Disciplined Polyglot: PostgreSQL Flexible Server (range+hash partitioned by market_id/submitted_month/claim_id + RLS + Read Replicas) + Scoped CQRS Read View in claims-adjudication + Strict CP ACID Append-Only Ledger + Redis Enterprise + ADLS Gen2/Blob WORM + Envelope Crypto-Shredding (1-6 Key Vault KEKs + isolated subject_dek_registry)"
+      - "Externalized PII Vault (Zero-PII-in-Events/WORM; synchronous PII hydration from mutable Customer/Consent Vault)"
       - "MongoDB (Atlas on Azure / Cosmos DB for MongoDB) with Replica Sets (w:majority + secondaryPreferred read offloading) replacing CQRS where same-shape"
       - "Apache Cassandra (AP multi-node ring for high write throughput)"
       - "Azure Cosmos DB (NoSQL) for all operational claims + Change Feed"
       - "Pure Single Shared SQL Server / Azure SQL Database across all contexts (with Kafka log compaction / topic rewrite for GDPR)"
-    impacted_nfrs: ["NFR-02", "NFR-03", "NFR-04", "NFR-07", "NFR-08"]
+    impacted_nfrs: ["NFR-02-Throughput-500-Concurrent", "NFR-03-Read-Latency-200ms", "NFR-04-DR-RTO4h-RPO1h", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
     impacted_contexts: ["claims-intake", "claims-adjudication", "claims-ledger", "fraud-intelligence", "partner-ecosystem"]
     impacted_rubric_indicators: ["APP-G2", "DAT-B1", "DAT-B5", "DAT-S1", "DAT-S3", "DAT-S5", "DAT-G4", "DAT-G5", "INT-G2", "SEC-B4", "SEC-S3", "SEC-G3"]
     human_challenge_focus: >
       Evaluate Primary-Replica read offloading vs. CQRS; apply CAP Theorem (CP strict ACID for claims-ledger
       vs. tunable replica/CQRS eventual consistency); lock the irreversible immutability-vs-erasure choice
-      (Crypto-Shredding vs. Log Compaction vs. Topic Rewriting, anchored as a D1 Architecture Principle
-      with operational Key Vault/DEK mechanics detailed in D3 and D5); contrast MongoDB/Cassandra vs.
+      (Crypto-Shredding via 1-6 Key Vault KEKs + wrapped (subject_id, claim_id) DEKs in ~1-2 GB subject_dek_registry vs. Externalized PII Vault vs. Log Compaction vs. Topic Rewriting, anchored as a D1 Architecture Principle
+      with operational Key Vault/Consent Hub mechanics detailed in D3 and D5); contrast MongoDB/Cassandra vs.
       PostgreSQL+JSONB+Redis and 6-DB-per-market cost vs. logical market_id partitioning + RLS.
 
   - id: "ADR-005"
@@ -115,14 +116,14 @@ adrs:
     priority: "P1-High"
     status: "proposed"
     decision_question: >
-      How should ProtectYou execute ML fraud scoring within <= 300ms on the adjudication path (NFR-06)
-      under 500 concurrent CAT bursts (NFR-02), and should inference run in-house on Azure or invoke
+      How should ProtectYou execute ML fraud scoring within <= 300ms on the adjudication path (NFR-06-Fraud-Latency-300ms)
+      under 500 concurrent CAT bursts (NFR-02-Throughput-500-Concurrent), and should inference run in-house on Azure or invoke
       a 3rd-party SaaS fraud vendor?
     options_to_evaluate:
       - "In-Cluster AKS ML Inference (ONNX Runtime) + Deterministic Rules Overlay + Redis Enterprise Online Feature Store + Async Ring Detection (with optional async 3rd-party consortium enrichment)"
       - "Azure Machine Learning (AML) Managed Online Endpoints behind Private Link"
       - "Synchronous External 3rd-Party SaaS Fraud API on the FNOL Adjudication Path"
-    impacted_nfrs: ["NFR-01", "NFR-02", "NFR-06", "NFR-08"]
+    impacted_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-06-Fraud-Latency-300ms", "NFR-08-PII-Field-Encryption"]
     impacted_contexts: ["fraud-intelligence", "claims-adjudication", "claims-intake"]
     impacted_rubric_indicators: ["DAT-B4", "DAT-S4", "DAT-G2", "INT-B3", "INT-G5", "BIZ-S3"]
     human_challenge_focus: >
@@ -142,7 +143,7 @@ adrs:
       - "Strangler-Fig + Market-by-Market Waves + New-FNOL-First Pilot (MKT-01 Motor STP first; in-flight legacy claims drain in ClaimsCore; echo-suppressed bidirectional ACL)"
       - "Big-Bang Cutover at Month 18 across all 6 markets and LOBs"
       - "All-6-Markets Simultaneous Policy-Tranche Canary Rollout with Bulk Open-Claim Migration"
-    impacted_nfrs: ["NFR-01", "NFR-04", "NFR-07"]
+    impacted_nfrs: ["NFR-01-Availability-99.9", "NFR-04-DR-RTO4h-RPO1h", "NFR-07-Retention-10yr-Audit"]
     impacted_contexts: ["claims-intake", "claims-adjudication", "claims-ledger", "partner-ecosystem"]
     impacted_rubric_indicators: ["APP-B3", "APP-S5", "APP-G5", "BIZ-G3"]
     human_challenge_focus: >
@@ -152,25 +153,27 @@ adrs:
 
   - id: "ADR-007"
     filename: "docs/D6_ADRs/ADR-007-aks-dr-topology.md"
-    title: "Azure Compute (AKS vs. Serverless & Shared-Platform Tenancy), Hub-Spoke Network, Observability & NFR-04 DR"
+    title: "Azure Compute (AKS vs. Serverless & Shared-Platform Tenancy), Hub-Spoke Network, Observability & NFR-04-DR-RTO4h-RPO1h DR"
     priority: "P0-Critical"
     status: "proposed"
     decision_question: >
       Which Azure compute model (dedicated AKS vs. Shared Enterprise Multi-Tenant AKS vs. Hybrid AKS +
       Serverless Azure Functions/Container Apps vs. Full Serverless), zero-trust hub-spoke segmentation,
-      observability stack, and DR topology satisfies NFR-02 CAT bursts, NFR-03/NFR-06 latency, NFR-04
+      observability stack, and DR topology satisfies NFR-02-Throughput-500-Concurrent CAT bursts, NFR-03-Read-Latency-200ms/NFR-06-Fraud-Latency-300ms latency, NFR-04-DR-RTO4h-RPO1h
       (RTO <= 4h, RPO <= 1h), and FinOps discipline for 4 squads?
     options_to_evaluate:
       - "Hybrid on Shared Enterprise AKS + Serverless/Spot: Pre-warmed earmarked Claims AKS node pools (fnol-intake, adjudication, ledger, fraud-scoring <=300ms) on Enterprise Platform shared cluster + Serverless Azure Functions/ACA (or AKS Spot pools) for async/SFTP/batch + Hub-Spoke Istio mTLS + OTel/Monitor/Sentinel + Active-Passive DR"
       - "Dedicated Single-Tenant Claims AKS Cluster (all services on dedicated 24/7 AKS pools)"
       - "Active-Active Multi-Region AKS across 2 Azure Regions (Cosmos multi-write)"
       - "Full Serverless Compute (Azure Container Apps / Azure Functions for all services including intake & ML)"
-    impacted_nfrs: ["NFR-01", "NFR-02", "NFR-03", "NFR-04", "NFR-05", "NFR-06"]
+    impacted_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-03-Read-Latency-200ms", "NFR-04-DR-RTO4h-RPO1h", "NFR-05-Zero-Trust-Security", "NFR-06-Fraud-Latency-300ms"]
     impacted_contexts: ["cross-cutting-platform", "claims-intake", "claims-adjudication", "claims-ledger", "fraud-intelligence", "partner-ecosystem"]
-    impacted_rubric_indicators: ["INF-B1", "INF-B2", "INF-B3", "INF-B4", "INF-S1", "INF-S2", "INF-S3", "INF-G1", "INF-G2", "INF-G3", "SEC-S1", "SEC-G1"]
+    impacted_rubric_indicators: ["INF-B1", "INF-B2", "INF-B3", "INF-B4", "INF-S1", "INF-S2", "INF-S3", "INF-G1", "INF-G2", "INF-G3", "INF-G5", "SEC-S1", "SEC-G1"]
     human_challenge_focus: >
       Justify why latency-critical/CAT-burst services require pre-warmed AKS pools (avoiding serverless
       cold starts) while async/SFTP/batch workloads leverage cheaper Serverless (Functions/ACA) or Spot
       pools (codified as a D1 Architecture Principle guideline); weigh Enterprise shared-tenancy FinOps
       savings against CAT-storm noisy-neighbor risk (mitigated via earmarked node pools, ResourceQuotas,
-      and NetworkPolicies); verify active-passive warm standby beats RTO <= 4h / RPO <= 1h.
+      and NetworkPolicies); define physical Kafka broker/CKU node sizing (3-AZ rack awareness, 3-6 brokers,
+      unclean.leader.election=false, Cluster Linking/MM2 DR, broker disk/CPU noisy-neighbor ceilings &
+      FinOps fallback SKUs per INF-G5); verify active-passive warm standby beats RTO <= 4h / RPO <= 1h.
