@@ -1,6 +1,6 @@
 # ADR-003: PolicyMaster Mainframe Integration, CDC Tooling (`IBM CDC` vs. `Debezium` vs. `Kafka Streams`) & Bitemporal `PolicySnapshot` ODS
 
-- **Status:** Proposed *(Phase 2 Draft — Pending Human Review & `D7` Sign-Off)*
+- **Status:** Accepted *(Phase 2 Human Sign-Off Complete — 2026-12-20)*
 - **Date:** 2026-12-20
 - **Priority:** `P0-Critical`
 - **Impacted NFRs:** `NFR-01-Availability-99.9`, `NFR-02-Throughput-500-Concurrent`, `NFR-03-Read-Latency-200ms`, `NFR-05-Zero-Trust-Security`, `NFR-07-Retention-10yr-Audit`

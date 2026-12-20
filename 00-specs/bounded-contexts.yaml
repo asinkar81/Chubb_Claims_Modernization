@@ -63,7 +63,7 @@ bounded_contexts:
       - name: "claimscore-strangler-acl"
         role: "Transitional (18-month sunset) bidirectional coexistence bridge to legacy ClaimsCore with origin_system/correlation_id echo suppression and SOX control-total tracking."
     owned_data:
-      primary_store: "Azure Database for PostgreSQL Flexible Server (claims_intake schema)"
+      primary_store: "Azure Database for PostgreSQL Flexible Server (dedicated context instance: pg-claims-intake / claims_intake schema)"
       object_store: "Azure Blob Storage (Cool/Archive WORM immutability for claim evidence & documents)"
       tables_or_collections:
         - "fnol_submissions (partitioned by market_id, submitted_month)"
@@ -114,7 +114,7 @@ bounded_contexts:
       - name: "claims-query-projection-service"
         role: "CQRS read-side projection optimized for <= 200ms P95 GET /v1/claims/* responses (NFR-03-Read-Latency-200ms) and adjuster workbench dashboards."
     owned_data:
-      primary_store: "Azure Database for PostgreSQL Flexible Server (claims_adjudication schema — append-only event stream + CQRS read views)"
+      primary_store: "Azure Database for PostgreSQL Flexible Server (dedicated context instance: pg-claims-adjudication / claims_adjudication schema — append-only event stream + CQRS read views)"
       cache_store: "Azure Cache for Redis Enterprise (hot claim summaries & session/DEK cache)"
       tables_or_collections:
         - "claim_event_stream (append-only event-sourced audit log; hash-chained per claim_id)"
@@ -163,7 +163,7 @@ bounded_contexts:
       - name: "claims-payment-disbursement-service"
         role: "Idempotent payment execution adapter to banking/payment rails and repairer/legal settlement payouts with maker-checker enforcement."
     owned_data:
-      primary_store: "Azure Database for PostgreSQL Flexible Server (claims_ledger schema — strict ACID, serializable/repeatable-read financial isolation)"
+      primary_store: "Azure Database for PostgreSQL Flexible Server (dedicated SOX CP instance: pg-claims-ledger / claims_ledger schema — strict ACID, serializable/repeatable-read financial isolation)"
       tables_or_collections:
         - "ledger_entries (append-only double-entry journal; zero UPDATE/DELETE privileges)"
         - "reserve_positions (current open INDEMNITY & ALAE reserves per claim_id)"
@@ -266,7 +266,7 @@ bounded_contexts:
       - name: "partner-gateway-acl-service"
         role: "API-first partner ingress/egress ACL (repairers, legal firms, regulators across 6 markets) + SFTP-to-Kafka transitional adapter + circuit breakers/SLAs."
     owned_data:
-      primary_store: "Azure Database for PostgreSQL Flexible Server (partner_ecosystem schema)"
+      primary_store: "Azure Database for PostgreSQL Flexible Server (dedicated context instance: pg-partner-ecosystem / partner_ecosystem schema)"
       tables_or_collections:
         - "partner_directory (accredited repairers, legal panels, regulatory endpoints per market)"
         - "partner_dispatches (assignment SLAs, retry state, circuit-breaker metrics)"

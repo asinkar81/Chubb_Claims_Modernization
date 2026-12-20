@@ -62,7 +62,7 @@ adrs:
     filename: "docs/D6_ADRs/ADR-003-policymaster-integration.md"
     title: "PolicyMaster Mainframe Integration, CDC Tooling (IBM CDC vs. Debezium vs. Kafka Streams) & Bitemporal ODS"
     priority: "P0-Critical"
-    status: "proposed"
+    status: "accepted"
     decision_question: >
       How should ProtectYou sync PolicyMaster (COBOL mainframe) into an Azure-local bitemporal
       PolicySnapshot Operational Data Store (ODS) to verify Date-of-Loss coverage and billing status
@@ -86,7 +86,7 @@ adrs:
     filename: "docs/D6_ADRs/ADR-004-polyglot-persistence-event-sourcing.md"
     title: "Polyglot Persistence, CAP Theorem, Primary-Replica vs. CQRS, Sharding Keys & Immutable 10-Yr Audit/Retention"
     priority: "P0-Critical"
-    status: "proposed"
+    status: "accepted"
     decision_question: >
       Which operational databases (PostgreSQL Flexible Server vs. MongoDB vs. Cassandra vs. Cosmos DB)
       satisfy CAP Theorem guarantees (CP financial ledger vs. AP/tunable read scaling) and market_id
