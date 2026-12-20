@@ -29,6 +29,8 @@
 | **Phase 2** | `D7-18` | `ADR-002` Right-Sized Domain Decomposition, 6-Repo Topology, Hybrid Saga & Core Stack | *(Accepted)* Drafted `ADR-002` selecting 5 Bounded Contexts across 4 Squads (`11→10` units), 6 Context-Aligned Repos, Scoped Hybrid Saga + `PRN-11`, and Java 21 / Spring Boot 3 (+ Python 3.12 ML). | `docs/D6_ADRs/ADR-002-bounded-contexts-team-topology.md`, `00-specs/bounded-contexts.yaml`, `00-specs/adr-register.yaml`, `D1`/`D2`/`D3` |
 | **Phase 2** | `D7-19` | `ADR-002` Refinements: Stateless Saga Pods + Pattern-Specific MCDA Criteria | *(Accepted)* Challenged "stateful service" ambiguity (clarifying **stateless AKS pods + durable PostgreSQL Saga state**, post-DB-commit Kafka offset commits, and `SKIP LOCKED` timeout sweeper for complete pod-loss recovery) and rejected tech-vendor MCDA weights in favor of **Architecture-Pattern criteria** (Conway's Law/Autonomy, Latency/Burst Isolation, Domain Cohesion, CI/CD Overhead, SOX Containment, 18-Month Evolvability -> `4.85` vs. `2.65` vs. `1.95`); mandated decision-tailored MCDA criteria in `AGENTS.md`. | `docs/D6_ADRs/ADR-002-bounded-contexts-team-topology.md`, `docs/D2_IntegrationBlueprint/D2_IntegrationBlueprint.md`, `AGENTS.md` |
 | **Phase 2** | `D7-20` | `ADR-002` Saga Decisioning Points: Orchestration vs. Choreography Comparison & MCDA | *(Accepted)* Requested explicit decisioning points and a side-by-side comparison proving why **Saga Orchestration** governs the core claims lifecycle while **Choreography** is scoped strictly to non-blocking downstream subscribers (`4.85` Scoped Hybrid vs. `3.95` Pure Orchestration vs. `2.50` Pure Choreography). | `docs/D6_ADRs/ADR-002-bounded-contexts-team-topology.md`, `docs/D1_ArchitectureOverview/D1_ArchitectureOverview.md`, `docs/D2_IntegrationBlueprint/D2_IntegrationBlueprint.md` |
+| **Phase 2** | `D7-21` | `ADR-003` `PolicyMaster` Integration, `IBM IIDR` vs. `Debezium` vs. `Kafka Streams` & Bitemporal ODS | *(Pending Human Review)* Drafted `ADR-003` selecting Wave-1 Delta Bridge → `IBM CDC (IIDR)` + `Kafka Streams` in `policymaster-acl-service` → Bitemporal `PolicySnapshot` ODS + `<= 25 req/s` CB ExpressRoute fallback (`4.70` Hybrid CDC ACL vs. `3.55` Nightly ETL vs. `3.20` OSS Debezium vs. `2.35` Sync CICS/IMS) and added `PRN-12`. | `docs/D6_ADRs/ADR-003-policymaster-integration.md`, `docs/D1_ArchitectureOverview/D1_ArchitectureOverview.md`, `docs/D2_IntegrationBlueprint/D2_IntegrationBlueprint.md`, `docs/D5_DataArchitecture/D5_DataArchitecture.md` |
+| **Phase 2** | `D7-22` | `ADR-003` Dedicated Bitemporal DB Evaluation (`PostgreSQL` vs. `XTDB` / `IBM Db2` / `Azure SQL` / `MarkLogic`) | Questioned whether bitemporal `PolicySnapshot` warrants a dedicated bitemporal DB instead of PostgreSQL; documented `Table B.1` showing PostgreSQL `tstzrange` + `btree_gist` (`EXCLUDE USING GIST`) handles `~10–30M` rows/yr (`~5–15 GB/yr`) without adding a 4th datastore, plus a `> 100M` mutations/yr revisit trigger. | `docs/D6_ADRs/ADR-003-policymaster-integration.md`, `docs/D7_AIJournal/D7_AIWorkingJournal.md` |
 
 ---
 
@@ -240,6 +242,24 @@
 - **Accepted As-Is:** Accepted `ADR-002` cleanly (`4.85/5.00` Scoped Hybrid > `3.95` Pure Orchestration > `2.50` Pure Choreography). *(Phase 2 Sign-Off Complete — 2026-12-20).*
 - **Challenged / Overridden:** Elevated Saga Orchestration vs. Choreography from a brief sub-decision row into first-class decisioning criteria and a verifiable comparison matrix.
 - **Business & Engineering Reasoning:** Prevents readers or ArchEval assessors from viewing "Hybrid Saga" as hand-waving; draws an unambiguous boundary between what `claims-adjudication` orchestrates and what downstream contexts choreograph.
+
+---
+
+### Entry `D7-21` (Phase 2 — `ADR-003`): `PolicyMaster` Mainframe Integration, CDC Tooling & Bitemporal `PolicySnapshot` ODS
+- **Prompt / Task Objective:** Draft `ADR-003` in Michael Nygard+ MCDA format resolving `PolicyMaster` COBOL mainframe integration, comparing `IBM CDC (IIDR)` vs. `Debezium` vs. `Kafka Streams` role, designing bitemporal Date-of-Loss (`valid_time`/`system_time`) verification, and bounding same-day inception fallback.
+- **Summary of AI Output:** Created `docs/D6_ADRs/ADR-003-policymaster-integration.md` evaluating all 4 options (`4.70` Event-Driven Hybrid CDC ACL > `3.55` Nightly Batch ETL > `3.20` OSS Debezium > `2.35` Sync ExpressRoute CICS/IMS) using mainframe-tailored MCDA criteria; separated Stage 1 (`Wave-1 Delta → IBM IIDR` for z/OS, distinguishing from `ClaimsCore` SQL Server Debezium in `ADR-006`) from Stage 2 (`Kafka Streams` EBCDIC/`COMP-3` → ACORD translation inside `policymaster-acl-service`); specified `<= 25 req/s` / `500ms` circuit-broken fallback degrading to `202 Accepted` + `COVERAGE_VERIFICATION_PENDING`; graduated `PRN-12` and refined `PRN-03` in `D1`, syncing `D2`/`D5`.
+- **Accepted As-Is:** *(Pending human review — confirm Wave-1 bridge vs. `IBM IIDR` sequencing, `<= 25 req/s` CB fallback cap, and `60s` Redis TTL)*
+- **Challenged / Overridden:** *(Open for human review & challenge before advancing to `ADR-004`)*
+- **Business & Engineering Reasoning:** Shields z/OS MIPS and `99.9%` intake availability during `500`-concurrent CAT surges (`NFR-01-Availability-99.9`, `NFR-02-Throughput-500-Concurrent`), avoids hallucinating native OSS Debezium support for z/OS VSAM/IMS, and delivers `< 25ms` Date-of-Loss reads (`NFR-03-Read-Latency-200ms`).
+
+---
+
+### Entry `D7-22` (Phase 2 — `ADR-003`): Dedicated Bitemporal Database Evaluation vs. PostgreSQL `tstzrange`
+- **Prompt / Task Objective:** Evaluate whether ProtectYou's bitemporal `PolicySnapshot` requirement justifies a dedicated bitemporal database engine instead of PostgreSQL.
+- **Summary of AI Output:** Updated `ADR-003` (`D3.3`, `Table B.1`, and `Revisit When` #5) with an explicit comparison of **PostgreSQL `tstzrange` + `btree_gist` (`EXCLUDE USING GIST`)** against **XTDB**, **IBM Db2 LUW**, **Azure SQL Database (`SYSTEM_VERSIONED`)**, and **MarkLogic**, quantifying `~10–30M` snapshot rows/year (`~5–15 GB/yr`) and defining a `> 100M` temporal mutations/year revisit trigger.
+- **Accepted As-Is:** *(Pending human review of `ADR-003`)*
+- **Challenged / Overridden:** Challenged defaulting to PostgreSQL without documenting dedicated bitemporal DB trade-offs (`XTDB`, SQL:2011 engines) and storage-level overlap constraints (`btree_gist`).
+- **Business & Engineering Reasoning:** Prevents adding a 4th database engine (and DR/licensing burden) for moderate claims-snapshot volumes while proving to reviewers that dedicated bitemporal technologies were consciously assessed.
 
 ---
 

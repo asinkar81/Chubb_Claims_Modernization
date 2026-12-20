@@ -13,10 +13,10 @@
 ---
 
 ## 2. Four Purpose-Built Anti-Corruption Layers (ACLs) & CDC Seeds (`ADR-003`, `ADR-006`)
-1. **`PolicyMaster` ACL (`policymaster-acl-service`, Squad 1 — Long-Lived):**
-   - Bridges COBOL mainframe `PolicyMaster` (including Billing grace/delinquency status) into Azure PostgreSQL **`PolicySnapshot` bitemporal ODS**.
-   - **CDC Debate (`ADR-003`):** Interim nightly ETL bridge in Wave 1 → target **IBM CDC (IIDR) / Mainframe CDC** (explaining why OSS Debezium targets distributed SQL/Db2 LUW rather than native COBOL VSAM/IMS/Db2 z/OS) → **Kafka Streams / ACL consumer** translating EBCDIC copybooks to ACORD semantics (`Policy`, `Coverage`, `BillingStatus`).
-   - Same-day inception gap (`POLICY_NOT_FOUND_IN_SNAPSHOT`) handled via one tightly budgeted, circuit-broken ExpressRoute fallback lookup (`NFR-01-Availability-99.9`, `NFR-02-Throughput-500-Concurrent`, `NFR-03-Read-Latency-200ms`).
+1. **`PolicyMaster` ACL (`policymaster-acl-service`, Squad 1 — Long-Lived, `ADR-003`):**
+   - Bridges COBOL mainframe `PolicyMaster` (including Billing grace/delinquency status) into Azure PostgreSQL **`PolicySnapshot` bitemporal ODS** (`valid_time` + `system_time` via `tstzrange`).
+   - **Two-Stage CDC & Translation (`ADR-003`):** Wave 1 hourly/nightly delta bridge → target **IBM CDC (`InfoSphere Data Replication / IIDR` for z/OS)** (explaining why OSS Debezium fits `ClaimsCore` SQL Server 2016 rather than native COBOL VSAM/IMS or Db2 for z/OS) → **`Kafka Streams` inside `policymaster-acl-service`** decoding EBCDIC/`COMP-3` copybooks into ACORD semantics (`Policy`, `Coverage`, `BillingStatus`) with `raw_payload_hash` fail-closed DLQ quarantine.
+   - Same-day inception gap (`POLICY_NOT_FOUND_IN_SNAPSHOT`) handled via one ExpressRoute lookup protected by a `Resilience4j` Circuit Breaker (`500ms` timeout, `30s` open) and `<= 25 req/s` MIPS-cap rate limiter, degrading gracefully to `202 Accepted` + `COVERAGE_VERIFICATION_PENDING` (`NFR-01-Availability-99.9`, `NFR-02-Throughput-500-Concurrent`, `NFR-03-Read-Latency-200ms`).
 2. **`ClaimsCore` Strangler-Fig ACL (`claimscore-strangler-acl`, Squad 1 — Transitional 18-Month Sunset):**
    - Bidirectional coexistence using **Debezium SQL Server 2016 CDC** + `origin_system`/`correlation_id` echo suppression + daily SOX control-total reconciliation (`INDEMNITY`, `ALAE`).
 3. **Partner Network ACL (`partner-gateway-acl-service`, Squad 4 — Permanent):**
