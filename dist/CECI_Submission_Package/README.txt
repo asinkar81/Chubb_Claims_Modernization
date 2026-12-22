@@ -34,7 +34,7 @@ Package Contents:
 - D6_ADRs/ADR-001..ADR-007 PDFs (7 Michael Nygard+ MCDA Decision Records)
     -> ALL 7 ADRs (ADR-001..ADR-007): Human-Accepted & Signed Off
 - D7_AIJournal/D7_AIWorkingJournal.pdf (& Markdown source)
-    -> 34 Structured AI-DLC Interaction & Human-Challenge/Override Logs (D7-01..D7-34).
+    -> 37 Structured AI-DLC Interaction & Human-Challenge/Override Logs (D7-01..D7-37).
 
 2. NFR QUICK-INDEX (00-specs/nfr-matrix.yaml)
 --------------------------------------------------------------------------------

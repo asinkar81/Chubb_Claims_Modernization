@@ -93,6 +93,35 @@ def flush_table(table_lines, story, styles, avail_w):
     story.append(Spacer(1, 5))
 
 
+RUBRIC_SPAN_RE = re.compile(
+    r"`?(?:APP|BIZ|INT|SEC|INF|DAT)-(?:B|S|G)\d+`?(?:\s*[–-]\s*`?(?:APP|BIZ|INT|SEC|INF|DAT)-(?:B|S|G)\d+`?)?"
+)
+
+
+def clean_line_for_pdf(ln: str) -> str | None:
+    """Strip internal ArchEval rubric coverage lines and codes from rendered PDFs while preserving .md SSOT."""
+    if re.match(r"^\s*-\s+\*\*(?:Primary\s+)?Rubric Coverage:\*\*", ln):
+        return None
+    if not RUBRIC_SPAN_RE.search(ln):
+        return ln
+
+    lead_len = len(ln) - len(ln.lstrip(" "))
+    lead = ln[:lead_len]
+    body = RUBRIC_SPAN_RE.sub("", ln[lead_len:])
+    for _ in range(4):
+        body = re.sub(r"\(\s*[,;/]\s*", "(", body)
+        body = re.sub(r"\s*[,;/]\s*\)", ")", body)
+        body = re.sub(r"\(\s+", "(", body)
+        body = re.sub(r"\s+\)", ")", body)
+        body = re.sub(r",\s*,+", ",", body)
+        body = re.sub(r"\(\s*\)", "", body)
+    body = re.sub(r"\s{2,}", " ", body).rstrip()
+    body = re.sub(r"\s+([:;.,!?])", r"\1", body)
+    body = re.sub(r"\s+\|", " |", body)
+    body = re.sub(r"\|\s+\|", "| |", body)
+    return f"{lead}{body}"
+
+
 def md_to_pdf(md_path: pathlib.Path, out_pdf: pathlib.Path):
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
     styles = build_styles()
@@ -107,7 +136,8 @@ def md_to_pdf(md_path: pathlib.Path, out_pdf: pathlib.Path):
     )
     avail_w = A4[0] - 30 * mm
     story = []
-    lines = md_path.read_text().splitlines()
+    raw_lines = md_path.read_text().splitlines()
+    lines = [c for ln in raw_lines if (c := clean_line_for_pdf(ln)) is not None]
 
     i = 0
     in_code = False

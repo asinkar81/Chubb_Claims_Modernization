@@ -1,0 +1,95 @@
+%%{init: {"theme": "base", "themeVariables": {"edgeLabelBackground": "#FFFFFF", "lineColor": "#475569", "fontSize": "14px"}}}%%
+%% D2 — Public/Private Network Boundaries, Ingress/Egress Proxies, SFTP/CDC Tooling, Sync vs Async & Eventual Consistency
+flowchart LR
+    subgraph Public["1. PUBLIC / EXTERNAL UNTRUSTED ZONE"]
+        direction TB
+        Clients["Claimants, Adjusters & Portals<br/>(PER-01, PER-02, PER-03, Broker/CCaaS)"]
+        Partners["Repairer & Legal Partners (PER-05, PER-06)<br/>REST/Webhooks + Legacy SSH-2/OpenPGP SFTP"]
+        SaaS["AS-IS Enterprise SaaS<br/>Consent Hub (DSAR), CRM, Banking Rails"]
+    end
+
+    subgraph Proxies["2. PERIMETER DMZ — INGRESS & EGRESS PROXIES (Prod Hub)"]
+        direction TB
+        WAF["Ingress Proxy: Azure Front Door + WAF<br/>(TLS 1.3 Anycast | OWASP CRS)"]
+        APIM["Ingress Proxy: Internal VNet APIM<br/>(OAuth2/JWT + 60/120/300 req/m Quotas)"]
+        FWIn["Ingress Proxy: Azure Firewall DNAT<br/>(Partner Source-IP Allowlist for SFTP)"]
+        Egress["Egress Proxy: Firewall FQDN + Static NAT GW<br/>(UDR 0.0.0.0/0 | Static Outbound IPs)"]
+    end
+
+    subgraph Private["3. PRIVATE AZURE VNET — ZERO PUBLIC IPs (Istio STRICT mTLS + Private Endpoints)"]
+        direction LR
+        subgraph Workload["Sync & Saga Boundaries (REST / gRPC mTLS)"]
+            direction TB
+            Intake["fnol-intake-service<br/>Sync POST /v1/fnol -> 202 Accepted<br/>Idempotency-Key + Transactional Outbox"]
+            CQRS["claims-query-projection-service<br/>Sync GET <= 200ms P95 (EC < 500ms lag)<br/>ETag Read-Your-Own-Writes Fallback"]
+            Adj["claims-adjudication-command-service<br/>Orchestrated Saga PM (SKIP LOCKED)<br/>PAYMENT_VOIDED Compensation"]
+            FraudSync["fraud-scoring-service (Java 21 + ORT)<br/>Sync gRPC <= 300ms (280ms CB)<br/>-> FRAUD_SCORE_PENDING_ASYNC"]
+            Ledger["claims-ledger-service (CP ACID)<br/>Strict SERIALIZABLE INDEMNITY/ALAE<br/>(Zero Distributed 2PC)"]
+        end
+
+        subgraph Backbone["Async Event Backbone & Eventual Consistency"]
+            direction TB
+            Kafka["Shared Enterprise Kafka (3-6 AZ Brokers)<br/>RF=3, min.isr=2, SASL_OAUTHBEARER<br/>Schema Registry BACKWARD_TRANSITIVE<br/>0% Plaintext PII | Fail-Closed DLQs"]
+            Async["Eventual Consistency Consumers (Choreography):<br/>Path 2 GPU CNN/NLP + Ring Graph (15-60m Cool-Down)<br/>Blob WORM (10y) | ADLS Gen2 -> Snowflake Mesh<br/>pg-privacy-dek-registry Crypto-Shredding"]
+        end
+
+        subgraph ACLs["Purpose-Built ACLs & Transitional SFTP (No webMethods ESB)"]
+            direction TB
+            SFTP["Transitional SFTP Bridge (18m Sunset):<br/>Blob Native SFTP v2 + Defender Scan<br/>-> Event Grid -> Functions/ACA OpenPGP<br/>(No MFT VMs; Logic Apps Client Fallback Only)"]
+            PM_ACL["policymaster-acl-service (Long-Lived)<br/>IBM CDC (IIDR) + Kafka Streams -> PolicySnapshot<br/>(Sync CB Fallback <= 25 req/s, 500ms)"]
+            Strangler["claimscore-strangler-acl (18m Bridge)<br/>OSS Debezium SQL 2016 + Echo Suppression<br/>+ Legacy DMS Read-Through ACL"]
+        end
+    end
+
+    subgraph OnPrem["4. ON-PREMISES PRIVATE DC (ExpressRoute Peering)"]
+        direction TB
+        ER["ExpressRoute Gateway<br/>(Encrypted Private Link)"]
+        PolicyMaster["PolicyMaster (z/OS COBOL)<br/>AS-IS System of Record"]
+        ClaimsCore["ClaimsCore (SQL Server 2016)<br/>Draining Open Legacy Claims"]
+        DMS["Legacy API-less DMS<br/>Historical Attachments"]
+    end
+
+    %% North-South Ingress & Egress Proxy Flows
+    Clients -->|"Sync HTTPS TLS 1.3"| WAF
+    SaaS <-->|"APIM / Consent APIs"| WAF
+    WAF -->|"Private Origin"| APIM
+    Partners -->|"Sync Webhook / REST"| WAF
+    Partners -->|"Async SFTP (SSH-2 + PGP)"| FWIn
+    Egress -.->|"N-S Egress: TLS Webhooks / SFTP (Static IP)"| Partners
+
+    %% Proxies to Private Workloads & SFTP
+    APIM -->|"mTLS Sync POST (202)"| Intake
+    APIM -->|"mTLS Sync GET <= 200ms"| CQRS
+    FWIn -->|"Inspected Private Endpoint"| SFTP
+    Adj -.->|"UDR 0.0.0.0/0"| Egress
+    SFTP -.->|"UDR 0.0.0.0/0 (Outbound Push)"| Egress
+
+    %% Internal Sync & Async Choreography
+    Intake -->|"Transactional Outbox (EC)"| Kafka
+    Adj <-->|"Sync gRPC <= 300ms"| FraudSync
+    Adj <-->|"Saga Orchestration (EC)"| Kafka
+    Kafka <-->|"CP Ledger Events"| Ledger
+    Kafka -->|"Choreography (EC)"| Async
+    SFTP -->|"claims.partner.events.v1 / dlq"| Kafka
+    PM_ACL <-->|"policymaster.policy.cdc.v1"| Kafka
+    Strangler <-->|"Mirrored Claims (EC)"| Kafka
+
+    %% On-Premises Hybrid ExpressRoute
+    PM_ACL <-->|"IBM IIDR / <=25 req/s CB"| ER
+    Strangler <-->|"Debezium CDC + DMS Read"| ER
+    ER <--> PolicyMaster
+    ER <--> ClaimsCore
+    ER --> DMS
+
+    classDef pub fill:#fef9c3,stroke:#a16207,stroke-width:1.5px,color:#111827
+    classDef proxy fill:#eff6ff,stroke:#1d4ed8,stroke-width:1.5px,color:#111827
+    classDef sync fill:#ecfdf5,stroke:#047857,stroke-width:1.5px,color:#111827
+    classDef acl fill:#fae8ff,stroke:#86198f,stroke-width:1.5px,color:#111827
+    classDef kafka fill:#fef3c7,stroke:#b45309,stroke-width:1.5px,color:#111827
+    classDef onprem fill:#f3f4f6,stroke:#4b5563,stroke-width:1.5px,stroke-dasharray: 5 5,color:#111827
+    class Clients,Partners,SaaS pub
+    class WAF,APIM,FWIn,Egress proxy
+    class Intake,CQRS,Adj,FraudSync,Ledger sync
+    class SFTP,PM_ACL,Strangler acl
+    class Kafka,Async kafka
+    class ER,PolicyMaster,ClaimsCore,DMS onprem

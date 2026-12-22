@@ -6,7 +6,23 @@
 
 ---
 
-## 1. API Gateway Governance, Synchronous OpenAPI 3.1 Catalog & Deprecation Policy (`INT-B1`, `INT-S1`, `INT-S3`, `INT-G1`)
+## 1. End-to-End Integration Boundaries, Proxies & Consistency Patterns (`INT-B1`–`INT-G6`)
+
+ProtectYou separates untrusted external networks, inspection DMZ proxies, zero-public-IP Azure microservice workloads, and on-premises legacy systems across four explicit boundaries (`diagrams/rendered/integration-boundaries-patterns.png`):
+
+![End-to-End Integration Boundaries, Proxies, Sync/Async & Eventual Consistency Patterns](../../diagrams/rendered/integration-boundaries-patterns.png)
+
+#### Table 1.0 — Integration Boundaries, Tooling Choices & Consistency Parity Matrix (`INT-B1`, `INT-S1`, `INT-G2`)
+| Boundary / Pattern Dimension | Implemented Architecture & Proxy Controls | Data Exchange Tooling & Explicit Rejections | Consistency & Latency Model |
+| :--- | :--- | :--- | :--- |
+| **Public Untrusted → Perimeter DMZ (Ingress Proxies)** | `PER-01-Claimant`, `PER-02-Intake-Agent`, `PER-03-Claims-Adjuster`, `PER-05-Repairer-Surveyor`, `PER-06-Legal-Recovery-Partner`, & SaaS enter solely via **Azure Front Door WAF** (`TLS 1.3`, OWASP CRS) → **Internal VNet APIM** (OAuth2/JWT + quotas); partner SFTP drops enter via **Azure Firewall DNAT** source-IP allowlist | **APIM** for REST/Webhooks; **Azure Blob Storage Native SFTP (`v2`) + Defender Malware Scan + Event Grid → Functions/ACA (`partner-gateway-acl-service`)** for `18`-mo SFTP drops (`D4` §1.2). **Rejected:** **`IBM webMethods` ESB** (avoids centralized ESB bottleneck/licensing), commercial MFT VMs (`GoAnywhere`/`SFTPGo`), and **`Azure Logic Apps SFTP-SSH`** as host *(client polling fallback only)* | Sync APIM REST (`<= 200ms` reads, `<= 1,000ms` `202 Accepted` FNOL writes); async Blob SFTP drop trigger |
+| **Private VNet → Public Zone (Egress Proxies)** | All outbound partner webhook dispatches, SFTP pushes, and external SaaS calls route via spoke `UDR 0.0.0.0/0` → **Azure Firewall** (`L7` FQDN filter) → **Static NAT Gateway** | Deterministic static outbound IPs allowlisted by external repairer/legal/banking firewalls (`NFR-05-Zero-Trust-Security`) | Controlled external egress (`<= 15 ms` proxy hop isolated from internal East-West latency paths) |
+| **Private VNet → On-Premises DC (`ExpressRoute`)** | Encrypted **ExpressRoute Private Peering** inspected at `Prod Hub` Firewall bridges `PolicyMaster` (z/OS), `ClaimsCore` (SQL 2016), and Legacy DMS | **`IBM CDC (IIDR)` + `Kafka Streams`** in permanent `policymaster-acl-service` (`ADR-003`); **OSS `Debezium` SQL Server 2016 CDC** + `origin_system` echo suppression in transitional `18`-mo `claimscore-strangler-acl` (`ADR-006`) | Eventual sync (`<= 1–5s` IIDR lag into bitemporal `PolicySnapshot` ODS + `<= 25 req/s` / `500ms` CB sync fallback) |
+| **Sync vs. Async & Eventual Consistency Guarantees** | **Sync:** APIM `POST /v1/fnol` (`202 Accepted`), CQRS `GET` (`<= 200ms`), `fraud-scoring-service` `gRPC` (`<= 300ms`, `280ms` CB), `claims-ledger` `CP` writes. **Async:** Shared Enterprise Kafka (`RF=3`, `min.isr=2`, `SASL_OAUTHBEARER`, `BACKWARD_TRANSITIVE`) | `Transactional Outbox`, `Idempotency-Key` (`24–72h`), `claims-adjudication` Orchestrated Saga (`SKIP LOCKED` sweeper), downstream Kafka Choreography (`ADLS Gen2` → `Snowflake` Mesh, `Blob WORM`, HSM DEK shredding) | Explicit Eventual Consistency windows: `ETag` `Read-Your-Own-Writes` fallback masking `< 500ms` CQRS lag; `15–60m` `MEDIUM` fraud cool-down; deterministic `PAYMENT_VOIDED` Saga compensations (zero `2PC`) |
+
+---
+
+## 2. API Gateway Governance, Synchronous OpenAPI 3.1 Catalog & Deprecation Policy (`INT-B1`, `INT-S1`, `INT-S3`, `INT-G1`)
 
 All external and internal frontline clients (`PER-01-Claimant`, `PER-02-Intake-Agent`, `PER-03-Claims-Adjuster`, `PER-05-Repairer-Surveyor`, `PER-06-Legal-Recovery-Partner`, AS-IS CCaaS/CRM/Broker Portals) ingress strictly through **Azure Front Door (WAF) → Azure API Management (APIM)** (`contracts/openapi-claims-v1.yaml`):
 - **Authentication & Rate Limiting (`INT-S3`):** APIM validates **Microsoft Entra ID / Entra External ID** `OAuth2/OIDC` JWT tokens (or `client_credentials` + partner mTLS), enforces per-subject/partner quotas (`60 req/min` `PER-01-Claimant` + `500`-concurrent CAT elastic burst pool; `300 req/min` `PER-02-Intake-Agent`; `120 req/min` `PER-05-Repairer-Surveyor`), strips untrusted headers, injects verified `market_id` and `actor_id` claims, and forwards over **Istio `STRICT` mTLS** (`NFR-05-Zero-Trust-Security`).
@@ -25,14 +41,14 @@ All external and internal frontline clients (`PER-01-Claimant`, `PER-02-Intake-A
 
 ---
 
-## 2. Event Backbone, Kafka Topic Registry & AsyncAPI 3.0 Contracts (`INT-B2`, `INT-S2`, `INT-S4`, `INT-G2`)
+## 3. Event Backbone, Kafka Topic Registry & AsyncAPI 3.0 Contracts (`INT-B2`, `INT-S2`, `INT-S4`, `INT-G2`)
 
 Per `ADR-001` (`4.45/5.00`) and [topic-registry.yaml](file:///Users/ashutoshsinkar/Chubb_Claims_Modernization/00-specs/topic-registry.yaml), cross-context state flows asynchronously over the **Shared Enterprise Platform Apache Kafka Cluster** (with **Dedicated Confluent Cloud Private Link** as the zero-code-change contingency fallback) over Private Link using `SASL_OAUTHBEARER` (Entra Workload Identities) and Confluent Schema Registry (`BACKWARD_TRANSITIVE` compatibility, `28`-day dual-publish on major contract changes).
 
 - **Effectively-Once Delivery & Zero-PII Envelopes (`contracts/schemas/claim-event-envelope.v1.schema.json`):** Every producer commits domain state and `outbox_events` in one local PostgreSQL ACID transaction (`Transactional Outbox`, `INT-G2`), enables `acks=all` (`min.insync.replicas=2`, `enable.idempotence=true`), partitions by `claim_id` / `fnol_id` (never `market_id` alone), and sets `0%` plaintext PII in keys, headers, or DLQs. Consumers deduplicate via `processed_event_ids` before committing Kafka offsets.
 - **Fail-Closed DLQ Strategy (`INT-S4`):** Transient failures retry `3` times (`100ms`, `500ms`, `2000ms` exponential backoff); permanent/malformed ACL or schema failures route immediately to `claims.<context>.dlq.v1` with `raw_payload_hash` (`SHA-256`) and raw encrypted payload archived to Blob WORM (`JRN-05-Litigation-Recovery` non-repudiation), triggering Prometheus/Sentinel alerts without silent truncation.
 
-#### Table 2.1 — Registered Kafka Topics & Partitioning (`00-specs/topic-registry.yaml` & `contracts/asyncapi-events-v1.yaml`)
+#### Table 3.1 — Registered Kafka Topics & Partitioning (`00-specs/topic-registry.yaml` & `contracts/asyncapi-events-v1.yaml`)
 | Topic Name | Owner Context | Partitions & Key | Hot / WORM Retention | Published Events | DLQ Target |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`claims.intake.fnol.v1`** | `claims-intake` | `24` (`fnol_id`/`claim_id`) | `14d` / `10y` WORM | `FNOLSubmitted`, `FNOLSupplemented`, `TriageClassified`, `DocumentAttached` | `claims.intake.dlq.v1` |
@@ -46,13 +62,13 @@ Per `ADR-001` (`4.45/5.00`) and [topic-registry.yaml](file:///Users/ashutoshsink
 
 ---
 
-## 3. End-to-End Sequence Flow, Scoped Hybrid Saga & Resilience Matrix (`INT-B3`, `INT-G3`)
+## 4. End-to-End Sequence Flow, Scoped Hybrid Saga & Resilience Matrix (`INT-B3`, `INT-G3`)
 
 ![STP & CAT Claim Sequence Flow](../../diagrams/rendered/sequence-stp-claim.png)
 
 Per `ADR-002` (`Table B.1` / `Table B.2`, `4.85/5.00`), core claims progression uses **Saga Orchestration** inside `claims-adjudication-command-service` (stateless AKS pods + durable `pg-claims-adjudication` `saga_state`, post-DB-commit Kafka offset commits, and `SELECT ... FOR UPDATE SKIP LOCKED` `deadline_at` timeout sweeper), while non-blocking downstream subscribers (`CRM`, `fraud-feature-stream-processor`, `partner-ecosystem`, `ADLS Gen2` / `Snowflake` Data Mesh) attach via **Kafka Choreography**.
 
-#### Table 3.1 — Sequence Diagram Parity & Circuit-Breaker / Retry SLA Matrix (`INT-S5`, `INT-G3`)
+#### Table 4.1 — Sequence Diagram Parity & Circuit-Breaker / Retry SLA Matrix (`INT-S5`, `INT-G3`)
 | Integration Step / Edge | Sync vs. Async & Protocol | Timeout / Circuit Breaker / Retry Policy | Fallback & Compensation Guarantee | Mapped NFR / Journey |
 | :--- | :--- | :--- | :--- | :--- |
 | **`APIM` → `fnol-intake-service`** | Sync REST `TLS 1.3` → `202 Accepted` | `1,000ms` HTTP write timeout; `Idempotency-Key` 24–72h TTL | Returns `202` + `ETag` with short-window `pg-claims-intake` Read-Your-Own-Writes fallback | `NFR-01-Availability-99.9`, `JRN-01-STP-Claims-Intake`, `JRN-02-CAT-Storm-Intake` |
@@ -63,7 +79,7 @@ Per `ADR-002` (`Table B.1` / `Table B.2`, `4.85/5.00`), core claims progression 
 
 ---
 
-## 4. Four Purpose-Built Anti-Corruption Layers & AS-IS Enterprise Touchpoints (`INT-S6`, `INT-G5`, `INT-G6`)
+## 5. Four Purpose-Built Anti-Corruption Layers & AS-IS Enterprise Touchpoints (`INT-S6`, `INT-G5`, `INT-G6`)
 
 1. **`PolicyMaster` ACL (`policymaster-acl-service`, `Squad 1` — Long-Lived, `ADR-003`):** Bridges z/OS COBOL `PolicyMaster` (+ Enterprise Billing grace/delinquency status) into `pg-claims-intake` bitemporal **`PolicySnapshot` ODS** (`valid_time` + `system_time` via `tstzrange` + `btree_gist`). Stage 1 transitions from Wave-1 hourly/nightly delta bridge to **`IBM CDC (IIDR)`** (noting OSS Debezium targets SQL Server/Db2 LUW rather than native z/OS VSAM/IMS); Stage 2 runs **`Kafka Streams`** decoding EBCDIC/`COMP-3` copybooks into ACORD `Policy`/`Coverage`/`BillingStatus` events.
 2. **`ClaimsCore` Strangler-Fig ACL (`claimscore-strangler-acl`, `Squad 1` — Transitional `18`-Month Sunset, `ADR-006`):** Bidirectional coexistence using **OSS Debezium SQL Server 2016 CDC** (`PRN-12`) + `(origin_system, correlation_id, source_tx_seq)` echo suppression + daily `$0.00`-variance SOX `IPE` control totals (`INDEMNITY`/`ALAE`/`RESERVE_SET`), enabling `< 15 min` APIM rollback during `14`-day wave hypercare.
