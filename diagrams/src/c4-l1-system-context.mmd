@@ -1,55 +1,70 @@
-%% C4 Level 1 (System Context) — ProtectYou Modernised Claims Platform (Target State)
-%% Shows registered personas (PER-01..PER-07), central Azure claims platform, and enterprise/partner boundaries.
+%%{init: {"theme": "base", "themeVariables": {"edgeLabelBackground": "#FFFFFF", "lineColor": "#475569", "fontFamily": "Helvetica, Arial, sans-serif"}, "flowchart": {"nodeSpacing": 42, "rankSpacing": 70, "curve": "basis"}} }%%
+%% C4 Level 1: System Context Diagram — ProtectYou Modernised Claims Platform (c4model.com Look & Feel)
 flowchart TB
-    subgraph Personas["User Personas (00-specs/personas-and-journeys.yaml)"]
-        PER01["PER-01-Claimant<br/>[Person: Policyholder / Claimant]<br/>6 Markets (Motor & Property)"]
-        PER02["PER-02-Intake-Agent<br/>[Person: Contact Center Agent]<br/>Assisted FNOL Intake"]
-        PER03["PER-03-Claims-Adjuster<br/>[Person: Licensed Adjuster]<br/>15% Assisted / 5% Complex / Denials"]
-        PER04["PER-04-SIU-Investigator<br/>[Person: Fraud Investigator]<br/>High-Risk & Ring Review"]
-        PER07["PER-07-Finance-Compliance-Regulator<br/>[Person/External: Finance, DPO & 6 Regulators]<br/>SOX, GDPR & Statutory Reporting"]
+
+    subgraph Actors["External & Internal Actors (00-specs/personas-and-journeys.yaml)"]
+        direction LR
+        PER01(["<b>PER-01-Claimant</b><br/>[Person: External]<br/>Submits FNOL, photos & DSARs"])
+        PER02(["<b>PER-02-Intake-Agent</b><br/>[Person]<br/>Captures phone-assisted FNOL"])
+        PER03(["<b>PER-03-Claims-Adjuster</b><br/>[Person]<br/>15%/5% triage, reserves & denials"])
+        PER04(["<b>PER-04-SIU-Investigator</b><br/>[Person]<br/>Fraud & ring review; legal holds"])
+        PER07(["<b>PER-07-Finance-Compliance-Regulator</b><br/>[Person]<br/>SOX IPE, GDPR & 6-market audits"])
+        PER05(["<b>PER-05-Repairer-Surveyor</b><br/>[Person: External]<br/>Estimates &amp;<br/>INDEMNITY / ALAE bills"])
+        PER06(["<b>PER-06-Legal-Recovery-Partner</b><br/>[Person: External]<br/>Litigation & salvage/subrogation"])
     end
 
-    TargetPlatform["ProtectYou Modernised Claims Platform<br/>[Software System: Microsoft Azure Microservices]<br/>4 Squads / 5 Bounded Contexts<br/>99.9% API (NFR-01-Availability-99.9) | 500 CAT Concurrent (NFR-02-Throughput-500-Concurrent)<br/>&lt;=200ms Read P95 (NFR-03-Read-Latency-200ms) | &lt;=300ms Fraud (NFR-06-Fraud-Latency-300ms)"]
+    TargetSystem["<b>ProtectYou Modernised Claims Platform</b><br/><i>[Software System: Microsoft Azure]</i><br/><br/>Single-Stack Java 21 + ONNX JNI across 4 Squads / 5 Bounded Contexts.<br/>99.9% API | 500 CAT Concurrent | &lt;=200ms Read | &lt;=300ms Fraud | RTO&lt;=4h / RPO&lt;=1h"]
 
-    subgraph External_Partners["External Ecosystem Partners"]
-        PER05["PER-05-Repairer-Surveyor<br/>[External: Repairers & Surveyors]<br/>REST/Webhooks + Transitional SFTP"]
-        PER06["PER-06-Legal-Recovery-Partner<br/>[External: Legal & Salvage/Subrogation]<br/>B2B API + mTLS"]
+    subgraph Enterprise["Adjacent Enterprise & Transitional Systems [Enterprise]"]
+        direction LR
+        Entra["<b>Microsoft Entra ID / External ID</b><br/>[Software System: IAM]<br/>OAuth2/OIDC JWT, PIM & Workload ID"]
+        PolicyMaster["<b>PolicyMaster Mainframe</b><br/>[Software System: COBOL AS-IS]<br/>Policy terms & Billing status"]
+        CCaaS["<b>Contact Center (CCaaS) & CRM</b><br/>[Software System: AS-IS]<br/>Agent desktop & claimant alerts"]
+        SalesBroker["<b>Sales / Broker Portals & Commissions</b><br/>[Software System: AS-IS]<br/>Broker claim status & loss ratios"]
+        EDW["<b>Enterprise Data Office (Snowflake)</b><br/>[Software System: AS-IS]<br/>Corporate EDW & Data Mesh consumer"]
+        Consent["<b>Enterprise Consent &amp; Privacy Hub</b><br/>[Software System: AS-IS]<br/>DSAR intake &amp;<br/>erasure triggers"]
+        ERP["<b>Enterprise ERP / GL & Payment Rails</b><br/>[Software System: AS-IS]<br/>Bank payouts & daily SOX GL"]
+        ClaimsCore["<b>ClaimsCore & Legacy DMS</b><br/>[Software System: Transitional 18-Mo]<br/>Natural claim drain & DMS read ACL"]
     end
 
-    subgraph Enterprise_Systems["Adjacent Enterprise Systems & Legacy Estate"]
-        Entra["Microsoft Entra ID / External ID<br/>[External IAM: OAuth2/OIDC & PIM]"]
-        PolicyMaster["PolicyMaster Mainframe<br/>[External System: COBOL — As-Is]<br/>Policy Terms & Billing Status"]
-        CRM["Contact Center (CCaaS/Genesys) & CRM<br/>[External Systems — As-Is]<br/>Agent Desktop, SMS/Email/Push"]
-        SalesBroker["Sales / Broker Portal & Commissions<br/>[External Systems — As-Is]<br/>Claim Status & Loss-Ratio Feeds"]
-        EDW["Enterprise Data Warehouse (EDW)<br/>[External System — As-Is]<br/>Cross-Enterprise BI & Actuarial"]
-        Consent["Enterprise Consent & Privacy Hub<br/>[External System — As-Is]<br/>DSAR Intake & SubjectErasureRequested"]
-        ERP["Enterprise ERP / GL & Payment Rails<br/>[External System — As-Is]<br/>INDEMNITY/ALAE Payouts & SOX GL"]
-        TransitionalLegacy["ClaimsCore & Legacy DMS<br/>[Transitional Estate: 18-Month Sunset]<br/>Java EE + SQL Server + API-less DMS"]
+    subgraph Legend["Diagram Key / Notation (c4model.com)"]
+        direction LR
+        L1(["[Person]<br/>Internal Role"])
+        L2(["[Person: External]<br/>Claimant / Partner"])
+        L3["[Software System]<br/>Target System in Scope"]
+        L4["[Software System]<br/>AS-IS External System"]
+        L5["[Software System]<br/>Transitional (18-Mo Sunset)"]
     end
 
-    PER01 -->|"HTTPS/TLS 1.3 (Entra External ID JWT)<br/>FNOL, Docs, Status (JRN-01, JRN-02, JRN-06)"| TargetPlatform
-    PER02 -->|"HTTPS/TLS 1.3 (Entra ID OIDC)<br/>Assisted FNOL & Policy Check"| TargetPlatform
-    PER03 -->|"HTTPS/TLS 1.3 (Entra ID RBAC)<br/>Workbench, Denials, Reserves (JRN-03)"| TargetPlatform
-    PER04 -->|"HTTPS/TLS 1.3 (Entra ID PIM)<br/>SIU Fraud & Ring Triage (JRN-04)"| TargetPlatform
-    PER07 -->|"HTTPS/TLS 1.3 (PIM / Signed API)<br/>SOX Recon, GDPR Erasure, Regulatory Reports"| TargetPlatform
+    PER01 -->|"Submits FNOL & reads status [HTTPS/TLS 1.3]"| TargetSystem
+    PER02 -->|"Enters assisted FNOL [HTTPS/OIDC]"| TargetSystem
+    PER03 -->|"Adjudicates & signs denials [HTTPS/RBAC]"| TargetSystem
+    PER04 -->|"Investigates fraud holds [HTTPS/PIM]"| TargetSystem
+    PER07 -->|"Audits SOX & GDPR filings [HTTPS/PIM]"| TargetSystem
+    PER05 -->|"Receives dispatches & bills [OAuth2/mTLS or SFTP]"| TargetSystem
+    PER06 -->|"Files legal & recovery notices [B2B mTLS]"| TargetSystem
 
-    TargetPlatform <-->|"OAuth2 Client Creds / mTLS (Transitional SFTP)<br/>Dispatches, Estimates & Invoices"| PER05
-    TargetPlatform <-->|"Entra B2B OAuth2 / mTLS<br/>Litigation Notices, ALAE, Recoveries (JRN-05)"| PER06
+    TargetSystem -->|"Validates JWTs & Workload ID [OIDC]"| Entra
+    PolicyMaster -->|"Streams policy & billing CDC [ExpressRoute / IIDR]"| TargetSystem
+    TargetSystem -->|"Serves screen-pops & status [APIM REST / Kafka]"| CCaaS
+    TargetSystem -->|"Exposes broker reads & feeds [APIM / Data Mesh]"| SalesBroker
+    TargetSystem -->|"Publishes Gold Data Products [Purview / ADLS]"| EDW
+    Consent -->|"Emits SubjectErasureRequested [Kafka]"| TargetSystem
+    TargetSystem -->|"Sends payouts & daily SOX IPE [Private TLS API]"| ERP
+    ClaimsCore -->|"Syncs natural drain & DMS reads [Debezium / ExpressRoute]"| TargetSystem
 
-    TargetPlatform -->|"OIDC Token Validation & Workload Identity (NFR-05-Zero-Trust-Security)"| Entra
-    PolicyMaster -->|"ExpressRoute: CDC/ETL Sync + CB Fallback<br/>Bitemporal Policy & Billing Status"| TargetPlatform
-    TargetPlatform -->|"APIM Read/FNOL APIs & Status Events"| CRM
-    TargetPlatform -->|"APIM Broker Read APIs & Loss-Ratio Data Products"| SalesBroker
-    TargetPlatform -->|"Purview-Cataloged Medallion Gold Feeds"| EDW
-    Consent -->|"SubjectErasureRequested (JRN-06-GDPR-Erasure-Retention)"| TargetPlatform
-    TargetPlatform <-->|"Idempotent Payment API & Daily SOX Recon"| ERP
-    TargetPlatform <-->|"ExpressRoute: Strangler ACL (Echo-Suppressed) & DMS Read ACL"| TransitionalLegacy
+    classDef personInt fill:#08427B,stroke:#052E56,stroke-width:1.5px,color:#FFFFFF
+    classDef personExt fill:#686868,stroke:#444444,stroke-width:1.5px,color:#FFFFFF
+    classDef targetSys fill:#1168BD,stroke:#0B4884,stroke-width:2.5px,color:#FFFFFF
+    classDef sysExt fill:#999999,stroke:#6B6B6B,stroke-width:1.5px,color:#FFFFFF
+    classDef transitional fill:#B45309,stroke:#92400E,stroke-width:1.5px,color:#FFFFFF
+    classDef boundary fill:#FFFFFF,stroke:#64748B,stroke-width:1.5px,stroke-dasharray:6 4,color:#0F172A
+    classDef actorBox fill:#F8FAFC,stroke:#CBD5E1,stroke-width:1px,color:#0F172A
 
-    classDef target fill:#dbeafe,stroke:#1d4ed8,stroke-width:2.5px,color:#111827
-    classDef actor fill:#e0f2fe,stroke:#0369a1,stroke-width:1.5px,color:#111827
-    classDef external fill:#f3f4f6,stroke:#4b5563,stroke-width:1.5px,color:#111827
-    classDef transitional fill:#fef3c7,stroke:#b45309,stroke-width:1.5px,color:#111827
-    class TargetPlatform target
-    class PER01,PER02,PER03,PER04,PER07 actor
-    class PER05,PER06,Entra,PolicyMaster,CRM,SalesBroker,EDW,Consent,ERP external
-    class TransitionalLegacy transitional
+    class PER02,PER03,PER04,PER07,L1 personInt
+    class PER01,PER05,PER06,L2 personExt
+    class TargetSystem,L3 targetSys
+    class Entra,PolicyMaster,CCaaS,SalesBroker,EDW,Consent,ERP,L4 sysExt
+    class ClaimsCore,L5 transitional
+    class Enterprise,Legend boundary
+    class Actors actorBox

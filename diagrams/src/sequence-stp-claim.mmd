@@ -1,0 +1,41 @@
+%% End-to-End Claims Sequence Diagram — JRN-01-STP-Claims-Intake & JRN-02-CAT-Storm-Intake
+%% Illustrates Idempotency, Bitemporal Date-of-Loss Check, Java 21 ONNX <=300ms Fraud Gate, Orchestrated Saga, and INDEMNITY Ledger.
+sequenceDiagram
+    autonumber
+    actor Claimant as PER-01-Claimant / PER-02-Intake-Agent
+    participant APIM as Azure APIM (JWT/Rate Limit)
+    participant Intake as claims-intake (fnol-intake + policymaster-acl)
+    participant Kafka as Shared Kafka Backbone (claim_id key)
+    participant Adj as claims-adjudication (Orchestrated Saga PM)
+    participant Fraud as fraud-intelligence (Java 21 + ONNX JNI)
+    participant Ledger as claims-ledger (Strict CP PostgreSQL)
+    participant ERP as Enterprise Payment Rails / ERP
+
+    Claimant->>APIM: POST /v1/claims/fnol (Idempotency-Key, loss_date, payload)
+    APIM->>Intake: Validate Entra JWT + Forward (mTLS)
+    Intake->>Intake: Check idempotency_keys + Tokenize PII (HSM DEK) + Save JSONB + Outbox (1 ACID TX)
+    Intake-->>APIM: 202 Accepted (fnol_id, ETag) [Zero blocking on PolicyMaster]
+    APIM-->>Claimant: 202 Accepted (Read-Your-Own-Writes fallback ready)
+
+    Intake->>Kafka: Publish FNOLSubmitted (Partitioned by fnol_id/claim_id, Zero PII Headers)
+    Kafka->>Intake: Verify Date-of-Loss vs PolicySnapshot (valid_time @> date_of_loss)
+    alt Same-Day Inception Gap (POLICY_NOT_FOUND_IN_SNAPSHOT)
+        Intake->>Intake: ExpressRoute CB <=500ms / <=25 req/s cap (or COVERAGE_VERIFICATION_PENDING)
+    end
+    Intake->>Kafka: Publish CoverageVerified (Transactional Outbox)
+
+    Kafka->>Adj: Consume CoverageVerified -> Persist saga_state + commit offset post-DB
+    Adj->>Fraud: Sync mTLS gRPC EvaluateFraud (Resilience4j 280ms CB, <=300ms SLA)
+    Fraud->>Fraud: Redis <=55ms + ONNX JNI <=120ms + Rules <=40ms
+    alt Fraud Circuit Breaker Trips (>280ms)
+        Fraud-->>Adj: Timeout Fallback -> FRAUD_SCORE_PENDING_ASYNC (Hold STP Payout)
+    else Score Returned (LOW <= 300ms)
+        Fraud-->>Adj: Score=140 (LOW) + Top-3 Reason Codes
+    end
+
+    Adj->>Kafka: Publish ClaimOpened + StraightThroughApproved (80% STP Path)
+    Kafka->>Ledger: Consume StraightThroughApproved -> ReserveSet + INDEMNITY - DEDUCTIBLE (CP ACID)
+    Ledger->>ERP: Idempotent PaymentInstruction (post 15-60m MEDIUM cool-down check if applicable)
+    ERP-->>Ledger: Settlement Confirmed
+    Ledger->>Kafka: Publish PaymentIssued
+    Kafka->>Adj: Mark saga_state = SETTLED -> Publish ClaimClosed

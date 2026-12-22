@@ -1,0 +1,72 @@
+%% Domain Relationship & ACORD Entity Cardinality Diagram (APP-G1, BIZ-G1)
+%% Shows all 5 Bounded Context boundaries, Aggregate Roots (*), ACORD canonical semantics, and Parent-Child Cardinality.
+flowchart TB
+    subgraph BC1["Context 1: claims-intake (Squad 1 — pg-claims-intake)"]
+        Policy["ACORD PolicySnapshot*<br/>valid_time + system_time (Bitemporal)"]
+        Coverage["ACORD Coverage<br/>Limits, Perils, Deductibles"]
+        Party["ACORD Party<br/>Tokenized subject_id (No Plaintext PII)"]
+        FNOL["FNOLSubmission*<br/>fnol_id, idempotency_key, JSONB"]
+        LossEvent["ACORD LossEvent<br/>date_of_loss, CAT code, geo"]
+        VehicleProp["ACORD Vehicle / Property<br/>Insured Risk Object (VIN/Prop Hash)"]
+        Doc["ClaimDocument*<br/>document_id, SHA-256, Blob WORM"]
+
+        Policy -->|"1 : 1..N"| Coverage
+        Party -->|"1 : 0..N (Policyholder/Claimant)"| FNOL
+        Policy -->|"1 : 0..N (Date-of-Loss Match)"| FNOL
+        FNOL -->|"1 : 1"| LossEvent
+        FNOL -->|"1 : 1..N"| VehicleProp
+        FNOL -->|"1 : 0..N (Staggered 24-72h)"| Doc
+    end
+
+    subgraph BC2["Context 2: claims-adjudication (Squad 2 — pg-claims-adjudication)"]
+        Claim["ACORD Claim*<br/>claim_id, status, 80/15/5 STP tier"]
+        Saga["SagaState (Process Manager)<br/>saga_state, expected_step, deadline_at"]
+        Audit["AuditEventStream<br/>SHA-256 hash-chained claim_event_stream"]
+        Assess["DamageAssessment*<br/>assessment_id, adjuster actor_id"]
+
+        Claim -->|"1 : 1"| Saga
+        Claim -->|"1 : 1..N (Append-Only)"| Audit
+        Claim -->|"1 : 0..N"| Assess
+    end
+
+    subgraph BC3["Context 3: claims-ledger (Squad 3 — pg-claims-ledger CP SOX)"]
+        Ledger["ClaimLedger*<br/>ledger_id, open INDEMNITY/ALAE reserves"]
+        Entry["LedgerEntry<br/>RESERVE_SET, INDEMNITY, ALAE, ULAE,<br/>DEDUCTIBLE, SALVAGE/SUBROGATION, PAYMENT_VOIDED"]
+        Payment["ACORD PaymentInstruction*<br/>payment_id, idempotency_key, maker-checker"]
+        Recovery["RecoveryCase*<br/>recovery_id (Salvage / Subrogation)"]
+
+        Ledger -->|"1 : 1..N (Immutable Journal)"| Entry
+        Ledger -->|"1 : 0..N"| Payment
+        Ledger -->|"1 : 0..N (Post-Closure Allowed)"| Recovery
+    end
+
+    subgraph BC4["Context 4: fraud-intelligence (Squad 4 Pod A — Redis + ADLS Gen2)"]
+        FraudEval["FraudEvaluation*<br/>evaluation_id, score 0-1000, reason_codes"]
+        RingAlert["FraudRingCluster<br/>Connected Blind-Index Entity Graph"]
+
+        FraudEval -->|"0..N : 0..1 (Async Ring Link)"| RingAlert
+    end
+
+    subgraph BC5["Context 5: partner-ecosystem (Squad 4 Pod B — pg-partner-ecosystem)"]
+        Dispatch["PartnerDispatch*<br/>dispatch_id, repairer/legal SLA"]
+        Estimate["ACORD DamageEstimate<br/>estimate_id, repair vs. surveyor fee"]
+
+        Dispatch -->|"1 : 0..N"| Estimate
+    end
+
+    FNOL -.->|"1 : 0..1 (Cross-Context via claim_id Event)"| Claim
+    Claim -.->|"1 : 1 (Sync + Async via claim_id)"| FraudEval
+    Claim -.->|"1 : 1 (Async Kafka Command/Event)"| Ledger
+    Claim -.->|"1 : 0..N (Repair / Legal Dispatch)"| Dispatch
+    Estimate -.->|"1 : 0..1 (Reconciles Against Limits)"| Assess
+
+    classDef bc1 fill:#ecfdf5,stroke:#047857,stroke-width:2px,color:#111827
+    classDef bc2 fill:#eff6ff,stroke:#1d4ed8,stroke-width:2px,color:#111827
+    classDef bc3 fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#111827
+    classDef bc4 fill:#f5f3ff,stroke:#6d28d9,stroke-width:2px,color:#111827
+    classDef bc5 fill:#fdf2f8,stroke:#be185d,stroke-width:2px,color:#111827
+    class Policy,Coverage,Party,FNOL,LossEvent,VehicleProp,Doc bc1
+    class Claim,Saga,Audit,Assess bc2
+    class Ledger,Entry,Payment,Recovery bc3
+    class FraudEval,RingAlert bc4
+    class Dispatch,Estimate bc5

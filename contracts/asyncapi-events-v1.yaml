@@ -1,0 +1,83 @@
+asyncapi: 3.0.0
+info:
+  title: ProtectYou Claims Event Backbone Specification
+  version: 1.0.0
+  description: >
+    AsyncAPI 3.0 contract synced with 00-specs/topic-registry.yaml and ADR-001.
+    Enforces claim_id partitioning (24/12 partitions), acks=all, min.insync.replicas=2, BACKWARD_TRANSITIVE
+    Confluent Schema Registry evolution, and 0% plaintext PII in keys, headers, or DLQs.
+servers:
+  sharedEnterpriseKafka:
+    host: kafka-claims.privatelink.protectyou.internal:9093
+    protocol: kafka-secure
+    description: Shared Enterprise Kafka (3-6 AZ brokers, SASL_OAUTHBEARER via Entra Workload Identity)
+  confluentCloudFallback:
+    host: pkc-claims-dr.privatelink.azure.confluent.cloud:9092
+    protocol: kafka-secure
+    description: Dedicated Confluent Cloud Private Link fallback (zero app code rewrite per ADR-001)
+channels:
+  claims.intake.fnol.v1:
+    address: claims.intake.fnol.v1
+    description: 24 partitions keyed by fnol_id/claim_id; 14d hot broker + 10y WORM sink.
+    messages:
+      fnolSubmitted:
+        $ref: "#/components/messages/FnolSubmittedMsg"
+  claims.intake.coverage.v1:
+    address: claims.intake.coverage.v1
+    description: 12 partitions keyed by claim_id/fnol_id.
+    messages:
+      coverageVerified:
+        $ref: "#/components/messages/CanonicalEnvelopeMsg"
+  policymaster.policy.cdc.v1:
+    address: policymaster.policy.cdc.v1
+    description: 12 partitions keyed by policy_id (IBM IIDR -> Kafka Streams bitemporal PolicySnapshot).
+    messages:
+      policySnapshotSynced:
+        $ref: "#/components/messages/CanonicalEnvelopeMsg"
+  claims.adjudication.lifecycle.v1:
+    address: claims.adjudication.lifecycle.v1
+    description: 12 partitions keyed by claim_id (Orchestrated Saga lifecycle + human actor_id denials).
+    messages:
+      lifecycleEvent:
+        $ref: "#/components/messages/CanonicalEnvelopeMsg"
+  claims.ledger.transactions.v1:
+    address: claims.ledger.transactions.v1
+    description: 12 partitions keyed by claim_id (INDEMNITY, ALAE, ULAE_ALLOCATION, DEDUCTIBLE, recoveries, PAYMENT_VOIDED).
+    messages:
+      ledgerEntryPosted:
+        $ref: "#/components/messages/LedgerEntryMsg"
+  claims.fraud.alerts.v1:
+    address: claims.fraud.alerts.v1
+    description: 12 partitions keyed by claim_id (FraudScored, FraudHighRiskFlagged, FraudRingAlertRaised).
+    messages:
+      fraudAlert:
+        $ref: "#/components/messages/CanonicalEnvelopeMsg"
+  claims.partner.events.v1:
+    address: claims.partner.events.v1
+    description: 12 partitions keyed by claim_id (RepairerAssigned, RepairEstimateReceived, LegalNoticeReceived).
+    messages:
+      partnerEvent:
+        $ref: "#/components/messages/CanonicalEnvelopeMsg"
+  claims.privacy.erasure.v1:
+    address: claims.privacy.erasure.v1
+    description: 6 partitions keyed by subject_id (SubjectErasureRequested -> SubjectErased).
+    messages:
+      erasureEvent:
+        $ref: "#/components/messages/CanonicalEnvelopeMsg"
+components:
+  messages:
+    CanonicalEnvelopeMsg:
+      name: CanonicalClaimEnvelopeV1
+      contentType: application/json
+      payload:
+        $ref: "./schemas/claim-event-envelope.v1.schema.json"
+    FnolSubmittedMsg:
+      name: FnolSubmittedV1
+      contentType: application/json
+      payload:
+        $ref: "./schemas/fnol-submitted.v1.schema.json"
+    LedgerEntryMsg:
+      name: LedgerEntryPostedV1
+      contentType: application/json
+      payload:
+        $ref: "./schemas/ledger-entry-posted.v1.schema.json"

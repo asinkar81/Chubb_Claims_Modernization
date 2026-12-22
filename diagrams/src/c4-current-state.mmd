@@ -1,46 +1,70 @@
-%% C4 Current-State Architecture — ProtectYou Insurance (On-Premises Legacy Baseline)
-%% Depicts pre-modernisation estate, legacy bottlenecks, and manual touchpoints.
+%%{init: {"theme": "base", "themeVariables": {"edgeLabelBackground": "#FFFFFF", "lineColor": "#475569", "fontFamily": "Helvetica, Arial, sans-serif"}, "flowchart": {"nodeSpacing": 40, "rankSpacing": 65, "curve": "basis"}} }%%
+%% C4 Current-State Container Diagram — ProtectYou Legacy Claims Estate (c4model.com Look & Feel)
 flowchart TB
-    subgraph Users_And_Partners["External & Internal Actors (Current State)"]
-        PER01["PER-01-Claimant<br/>[Person: Policyholder]<br/>Phone / Web Form"]
-        PER02["PER-02-Intake-Agent<br/>[Person: Call Center]<br/>Manual FNOL Entry"]
-        PER03["PER-03-Claims-Adjuster<br/>[Person: Claims Adjuster]<br/>Manual Triage & Fraud Review"]
-        PER04["PER-04-SIU-Investigator<br/>[Person: Fraud Specialist]<br/>Manual Escalation Queue"]
-        PER05["PER-05-Repairer-Surveyor<br/>[External: Repairers / Assessors]<br/>Batch File Exchange"]
-        PER06["PER-06-Legal-Recovery-Partner<br/>[External: Legal / Recoveries]<br/>Batch File Exchange"]
-        PER07["PER-07-Finance-Compliance-Regulator<br/>[Person/External: Finance & Regulators]<br/>Manual Reconciliation & Reports"]
+
+    subgraph Actors["Actors & External Partners"]
+        direction LR
+        PER01(["<b>PER-01-Claimant</b><br/>[Person: External]<br/>Reports loss by phone / web form"])
+        PER02(["<b>PER-02-Intake-Agent</b><br/>[Person]<br/>Keys manual FNOL (no STP)"])
+        PER03(["<b>PER-03-Claims-Adjuster</b><br/>[Person]<br/>Manual triage & fraud review"])
+        PER04(["<b>PER-04-SIU-Investigator</b><br/>[Person]<br/>Spreadsheet fraud escalations"])
+        PER05(["<b>PER-05-Repairer-Surveyor</b><br/>[Person: External]<br/>CSV/XML SFTP batch drops"])
+        PER06(["<b>PER-06-Legal-Recovery-Partner</b><br/>[Person: External]<br/>Batch legal & recovery files"])
+        PER07(["<b>PER-07-Finance-Compliance-Regulator</b><br/>[Person]<br/>Manual SOX & market reports"])
     end
 
-    subgraph OnPrem_DC["ProtectYou On-Premises Data Center (Single-Region Deployment — No Multi-AZ/DR)"]
-        ClaimsCore["ClaimsCore Monolith<br/>[Container: Java EE 2009]<br/>Coupled FNOL, Adjudication, Ledger & UI<br/>Bottleneck: Fails NFR-02-Throughput-500-Concurrent (500 CAT concurrent)"]
-        ClaimsDB[("ClaimsCore DB<br/>[Database: SQL Server 2016]<br/>Single-node lock contention<br/>No field-level crypto-shredding")]
-        PolicyMaster["PolicyMaster<br/>[System: COBOL Mainframe]<br/>System of Record + Billing Status"]
-        LegacyDMS[("Legacy On-Prem DMS<br/>[Storage: Proprietary File/DB]<br/>No API Layer")]
-        BatchBI["Overnight Batch Reporting<br/>[Container: ETL / Scheduled Jobs]<br/>No real-time dashboards or fraud ML"]
-        SFTPGW["Legacy SFTP Gateway<br/>[Container: SSH-2 File Drop]<br/>No real-time REST/webhooks"]
-        ERPGL["Enterprise ERP / General Ledger<br/>[External Enterprise System]<br/>Batch GL & Payment Files"]
+    subgraph Enterprise["ProtectYou On-Premises Data Center [Enterprise]"]
+        subgraph ClaimsSys["ClaimsCore Legacy Estate [Software System]"]
+            ClaimsCore["<b>ClaimsCore Monolith</b><br/>[Container: Java EE 2009]<br/>Coupled FNOL, adjudication & ledger<br/><i>&lt;120 concurrent limit (fails NFR-02)</i>"]
+            ClaimsDB[("<b>ClaimsCore Database</b><br/>[Container: SQL Server 2016]<br/>Single-node locks; no crypto-shred")]
+            LegacyDMS[("<b>Legacy On-Prem DMS</b><br/>[Container: File Shares / DB]<br/>No API layer for photos/PDFs")]
+            SFTPGW["<b>Legacy SFTP Gateway</b><br/>[Container: SSH-2 File Drop]<br/>Overnight/hourly partner batches (~70%)"]
+            BatchBI["<b>Overnight Batch Reporting</b><br/>[Container: Scheduled ETL]<br/>T+1 static BI & compliance extracts"]
+        end
+
+        PolicyMaster["<b>PolicyMaster</b><br/>[Software System: COBOL Mainframe]<br/>System of record for policy & Billing"]
+        ERPGL["<b>Enterprise ERP / GL</b><br/>[Software System: Corporate Finance]<br/>Batch GL & payment settlement files"]
     end
 
-    PER01 -->|"Phone / Web Portal"| PER02
-    PER02 -->|"Monolithic UI (No STP)"| ClaimsCore
-    PER03 -->|"Manual Review & Fraud Check (Violates NFR-06-Fraud-Latency-300ms)"| ClaimsCore
-    PER04 -->|"Spreadsheet / Email Escalations"| PER03
+    subgraph Legend["Diagram Key / Notation (c4model.com)"]
+        direction LR
+        L1(["[Person]<br/>Internal Staff"])
+        L2(["[Person: External]<br/>Customer / Partner"])
+        L3["[Software System]<br/>Adjacent / External"]
+        L4["[Container: Bottleneck]<br/>Monolith / Lock Contention"]
+        L5["[Container: Legacy Gap]<br/>API-less / Batch Coupling"]
+    end
 
-    ClaimsCore -->|"JDBC (Coupled Schema)"| ClaimsDB
-    PolicyMaster -->|"Nightly Batch ETL (Up to 24h Staleness)"| ClaimsDB
-    ClaimsCore -->|"Proprietary File Share / Mount (No API)"| LegacyDMS
-    ClaimsDB -->|"Overnight Batch ETL (T+1 Latency)"| BatchBI
-    BatchBI -->|"Static Reports"| PER07
-    ClaimsCore -->|"Batch GL / Payment Files"| ERPGL
-    ERPGL -->|"SOX Audit"| PER07
+    PER01 -->|"Phone / Web"| PER02
+    PER02 -->|"Manual UI [HTTPS]"| ClaimsCore
+    PER03 -->|"Manual Review [Intranet UI]"| ClaimsCore
+    PER04 -->|"Manual Escalation [Email/XLS]"| PER03
 
-    PER05 <-->|"SFTP Batch CSV/XML (No Real-Time SLA)"| SFTPGW
-    PER06 <-->|"SFTP Batch Files / Email"| SFTPGW
-    SFTPGW <-->|"Scheduled File Polling"| ClaimsCore
+    ClaimsCore -->|"Coupled Reads/Writes [JDBC]"| ClaimsDB
+    PolicyMaster -->|"Replicates Overnight <=24h Lag [Batch ETL]"| ClaimsDB
+    ClaimsCore -->|"Reads/Writes Files [SMB / Proprietary]"| LegacyDMS
+    ClaimsDB -->|"Extracts Overnight [Batch SQL]"| BatchBI
+    BatchBI -->|"Delivers Static Extracts [T+1 Files]"| PER07
+    ClaimsCore -->|"Sends Batch Journal Files [File Transfer]"| ERPGL
+    ERPGL -->|"Provides SOX GL Trail [Batch Reports]"| PER07
 
-    classDef legacy fill:#fde8e8,stroke:#b91c1c,stroke-width:2px,color:#111827
-    classDef actor fill:#e0f2fe,stroke:#0369a1,stroke-width:1.5px,color:#111827
-    classDef external fill:#f3f4f6,stroke:#4b5563,stroke-width:1.5px,color:#111827
-    class ClaimsCore,ClaimsDB,PolicyMaster,LegacyDMS,BatchBI,SFTPGW legacy
-    class PER01,PER02,PER03,PER04,PER07 actor
-    class PER05,PER06,ERPGL external
+    PER05 -->|"Uploads Estimates & Invoices [SFTP CSV/XML]"| SFTPGW
+    SFTPGW -->|"Sends Dispatches [SFTP CSV/XML]"| PER05
+    PER06 -->|"Exchanges Legal Files [SFTP / Email]"| SFTPGW
+    SFTPGW -->|"Polls Partner Drops [Scheduled Poll]"| ClaimsCore
+
+    classDef personInt fill:#08427B,stroke:#052E56,stroke-width:1.5px,color:#FFFFFF
+    classDef personExt fill:#686868,stroke:#444444,stroke-width:1.5px,color:#FFFFFF
+    classDef sysExt fill:#999999,stroke:#6B6B6B,stroke-width:1.5px,color:#FFFFFF
+    classDef bottleneck fill:#991B1B,stroke:#7F1D1D,stroke-width:2px,color:#FFFFFF
+    classDef legacyGap fill:#B45309,stroke:#92400E,stroke-width:1.5px,color:#FFFFFF
+    classDef boundary fill:#FFFFFF,stroke:#64748B,stroke-width:1.5px,stroke-dasharray:6 4,color:#0F172A
+    classDef actorBox fill:#F8FAFC,stroke:#CBD5E1,stroke-width:1px,color:#0F172A
+
+    class PER02,PER03,PER04,PER07,L1 personInt
+    class PER01,PER05,PER06,L2 personExt
+    class PolicyMaster,ERPGL,L3 sysExt
+    class ClaimsCore,ClaimsDB,L4 bottleneck
+    class LegacyDMS,SFTPGW,BatchBI,L5 legacyGap
+    class Enterprise,ClaimsSys,Legend boundary
+    class Actors actorBox

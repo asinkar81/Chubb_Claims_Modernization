@@ -1,0 +1,186 @@
+# ProtectYou Insurance — Kafka Topic Registry (SSOT)
+# Locked in ADR-001 / ADR-007 and consumed by D2, D5, contracts/asyncapi-events-v1.yaml, and scripts/verify_submission.py.
+
+cluster_defaults:
+  topology: "Shared Enterprise Platform Apache Kafka (Dedicated Confluent Cloud Private Link fallback)"
+  brokers_min_max: "3-6 brokers across 3 Availability Zones (broker.rack)"
+  replication_factor: 3
+  min_insync_replicas: 2
+  producer_acks: "all"
+  enable_idempotence: true
+  unclean_leader_election: false
+  client_quotas:
+    ingress_mb_per_sec: 25
+    egress_mb_per_sec: 50
+  compatibility_mode: "BACKWARD_TRANSITIVE"
+  dlq_retry_backoff_ms: [100, 500, 2000]
+  envelope_guardrail: "Tokenized actor_id, subject_id, correlation_id, traceparent, market_id, raw_payload_hash (SHA-256); 0% plaintext PII in keys/headers/DLQs."
+
+topics:
+  - name: "claims.intake.fnol.v1"
+    owner_context: "claims-intake"
+    squad_owner: "squad-1"
+    partitions: 24
+    partition_key: "fnol_id / claim_id"
+    retention_hot_days: 14
+    retention_worm_years: 10
+    events: ["FNOLSubmitted", "FNOLSupplemented", "TriageClassified", "DocumentAttached"]
+    dlq_topic: "claims.intake.dlq.v1"
+    schema_ref: "contracts/schemas/fnol-submitted.v1.schema.json"
+    consumers: ["claims-adjudication", "fraud-intelligence", "claims-intake (strangler hypercare)"]
+
+  - name: "claims.intake.coverage.v1"
+    owner_context: "claims-intake"
+    squad_owner: "squad-1"
+    partitions: 12
+    partition_key: "claim_id / fnol_id"
+    retention_hot_days: 14
+    retention_worm_years: 10
+    events: ["CoverageVerified", "CoverageVerificationFailed"]
+    dlq_topic: "claims.intake.dlq.v1"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["claims-adjudication"]
+
+  - name: "policymaster.policy.cdc.v1"
+    owner_context: "claims-intake"
+    squad_owner: "squad-1"
+    partitions: 12
+    partition_key: "policy_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["PolicyMasterSnapshotSynced", "PolicyEndorsementRetroactivelyUpdated"]
+    dlq_topic: "claims.intake.dlq.v1"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["claims-intake (policymaster-acl-service)", "claims-adjudication"]
+
+  - name: "claims.intake.dlq.v1"
+    owner_context: "claims-intake"
+    squad_owner: "squad-1"
+    partitions: 6
+    partition_key: "claim_id / fnol_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["DeadLetteredIntakeEvent"]
+    dlq_topic: "none"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["claims-intake (fail-closed quarantine alert & replay tooling)"]
+
+  - name: "claims.adjudication.lifecycle.v1"
+    owner_context: "claims-adjudication"
+    squad_owner: "squad-2"
+    partitions: 12
+    partition_key: "claim_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["ClaimOpened", "ClaimAssignedToAdjuster", "StraightThroughApproved", "CoverageDenied", "AssessmentCompleted", "ClaimSettled", "ClaimClosed", "ClaimReopened"]
+    dlq_topic: "claims.adjudication.dlq.v1"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["claims-adjudication (CQRS projector)", "claims-ledger", "fraud-intelligence", "partner-ecosystem", "ADLS Gen2 / Blob WORM sink"]
+
+  - name: "claims.adjudication.dlq.v1"
+    owner_context: "claims-adjudication"
+    squad_owner: "squad-2"
+    partitions: 6
+    partition_key: "claim_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["DeadLetteredAdjudicationEvent"]
+    dlq_topic: "none"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["claims-adjudication (ops replay)"]
+
+  - name: "claims.ledger.transactions.v1"
+    owner_context: "claims-ledger"
+    squad_owner: "squad-3"
+    partitions: 12
+    partition_key: "claim_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["ReserveSet", "ReserveAdjusted", "PaymentAuthorized", "PaymentIssued", "PaymentFailed", "RecoveryPosted", "LedgerReconciled"]
+    dlq_topic: "claims.ledger.dlq.v1"
+    schema_ref: "contracts/schemas/ledger-entry-posted.v1.schema.json"
+    consumers: ["claims-adjudication", "fraud-intelligence", "partner-ecosystem", "ADLS Gen2 / Blob WORM sink"]
+
+  - name: "claims.ledger.dlq.v1"
+    owner_context: "claims-ledger"
+    squad_owner: "squad-3"
+    partitions: 6
+    partition_key: "claim_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["DeadLetteredLedgerEvent"]
+    dlq_topic: "none"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["claims-ledger (SOX reconciliation team alert)"]
+
+  - name: "claims.fraud.alerts.v1"
+    owner_context: "fraud-intelligence"
+    squad_owner: "squad-4"
+    partitions: 12
+    partition_key: "claim_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["FraudScored", "FraudHighRiskFlagged", "FraudRingAlertRaised"]
+    dlq_topic: "claims.fraud.dlq.v1"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["claims-adjudication", "claims-intake", "claims-ledger (payout freeze hook)"]
+
+  - name: "claims.fraud.dlq.v1"
+    owner_context: "fraud-intelligence"
+    squad_owner: "squad-4"
+    partitions: 6
+    partition_key: "claim_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["DeadLetteredFraudEvent"]
+    dlq_topic: "none"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["fraud-intelligence (Squad 4 Pod A ops)"]
+
+  - name: "claims.partner.events.v1"
+    owner_context: "partner-ecosystem"
+    squad_owner: "squad-4"
+    partitions: 12
+    partition_key: "claim_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["RepairerAssigned", "RepairEstimateReceived", "PartnerInvoiceApproved", "LegalNoticeReceived", "RegulatoryReportSubmitted"]
+    dlq_topic: "claims.partner.dlq.v1"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["claims-adjudication", "claims-ledger", "fraud-intelligence"]
+
+  - name: "claims.partner.dlq.v1"
+    owner_context: "partner-ecosystem"
+    squad_owner: "squad-4"
+    partitions: 6
+    partition_key: "claim_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["DeadLetteredPartnerEvent"]
+    dlq_topic: "none"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["partner-ecosystem (Squad 4 Pod B quarantine)"]
+
+  - name: "claims.privacy.erasure.v1"
+    owner_context: "cross-cutting-platform"
+    squad_owner: "squad-1 / platform-security"
+    partitions: 6
+    partition_key: "subject_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["SubjectErasureRequested", "SubjectErased"]
+    dlq_topic: "claims.privacy.dlq.v1"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["claims-intake", "claims-adjudication", "fraud-intelligence (Redis invalidation)", "pg-privacy-dek-registry"]
+
+  - name: "claims.privacy.dlq.v1"
+    owner_context: "cross-cutting-platform"
+    squad_owner: "squad-1 / platform-security"
+    partitions: 3
+    partition_key: "subject_id"
+    retention_hot_days: 30
+    retention_worm_years: 10
+    events: ["DeadLetteredPrivacyEvent"]
+    dlq_topic: "none"
+    schema_ref: "contracts/schemas/claim-event-envelope.v1.schema.json"
+    consumers: ["PER-07-Finance-Compliance-Regulator / DPO ops"]

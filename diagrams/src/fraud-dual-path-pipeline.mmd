@@ -1,0 +1,47 @@
+%% Dual-Path Real-Time Tabular Fraud & Async Unstructured/Ring Pipeline (ADR-005, DAT-S4, DAT-G2, NFR-07)
+%% Path 1: <=300ms Sync Tabular ORT CPU AKS + model_sha256 stamping | Path 2: Async Blind-Index Ring + Quantized GPU CNN/NLP.
+flowchart LR
+    Intake["claims-intake<br/>Tokenizes PII & Generates Keyed HMAC-SHA256<br/>Blind Indexes (vin_h, iban_h, phone_h, addr_h)"]
+
+    subgraph Path1["Path 1: Sync Structured Tabular Gate on CPU AKS (NFR-06 <= 300ms)"]
+        AdjCmd["claims-adjudication-command-service<br/>Resilience4j 280ms Circuit Breaker"]
+        FraudSvc["fraud-scoring-service (CPU AKS)<br/>Java 21 + ORT JNI Tabular (<=120ms) + Git Rules (<=40ms)<br/>Stamps model_id + model_version + model_sha256"]
+        Redis[("Azure Cache for Redis Enterprise<br/>Online Sliding Counters (<=55ms)<br/>7d/30d/90d Blind-Index Velocity")]
+        Fallback["280ms Timeout Fallback<br/>FRAUD_SCORE_PENDING_ASYNC + Hold STP"]
+    end
+
+    subgraph Path2["Path 2: Async Ring Graph, Quantized GPU DL (CNN/NLP) & Data Mesh (Kafka -> ADLS -> Snowflake)"]
+        Kafka["Shared Enterprise Kafka<br/>(FNOLSubmitted, DocumentAttached, RepairEstimate, PaymentIssued)"]
+        StreamProc["fraud-feature-stream-processor<br/>Updates Redis Velocity Counters & Ring Queue"]
+        Delta["ADLS Gen2 Delta Lake + .onnx SHA-256 Registry<br/>2-4 Hop Blind-Index Ring Graph + 10-Yr Model Provenance<br/>Offline Python LightGBM -> .onnx CI Export"]
+        GpuDL["Async Unstructured AI Worker (INT8/FP16 Quantized)<br/>ORT GPU EP (CUDA/TensorRT): Damage-Photo CNNs & Report NLP"]
+        Consortium["Optional Async 3rd-Party Consortium API"]
+        RingAlert["Publish FraudRingAlertRaised / HighRisk<br/>Intercepts 15-60m Borderline MEDIUM Cool-Down"]
+        SIU["PER-04-SIU-Investigator Workbench<br/>(JRN-04-Fraud-Escalation-SIU + Legal Hold)"]
+        Snowflake["Enterprise Data Office (Snowflake Mesh)<br/>Purview/OpenLineage Claims Domain Products"]
+    end
+
+    Intake -->|"Zero-PII Events"| Kafka
+    Kafka -->|"Async Feature Hydration"| StreamProc
+    StreamProc -->|"Increment 7d/30d/90d Counters"| Redis
+    Kafka -->|"Continuous Sink"| Delta
+    Delta -->|"Pinned .onnx + SHA-256"| FraudSvc
+    Kafka -->|"DocumentAttached / Notes"| GpuDL
+
+    AdjCmd -->|"mTLS gRPC <=25ms"| FraudSvc
+    FraudSvc -->|"MGET <=55ms"| Redis
+    FraudSvc -->|"Score + model_id/ver/sha256"| AdjCmd
+    AdjCmd -.->|"If >280ms"| Fallback
+
+    Delta -->|"Multi-Hop Ring Clusters"| RingAlert
+    GpuDL -->|"Async Photo/NLP Signal"| RingAlert
+    StreamProc -.->|"Non-Blocking Async"| Consortium
+    Consortium -->|"Async Risk Signal"| RingAlert
+    RingAlert -->|"Kafka Event"| SIU
+    RingAlert -->|"Freeze Pending Payout"| AdjCmd
+    Delta -->|"Data Mesh Products (DAT-G1/G3)"| Snowflake
+
+    classDef p1 fill:#eff6ff,stroke:#1d4ed8,stroke-width:1.5px,color:#111827
+    classDef p2 fill:#f5f3ff,stroke:#6d28d9,stroke-width:1.5px,color:#111827
+    class AdjCmd,FraudSvc,Redis,Fallback p1
+    class Kafka,StreamProc,Delta,GpuDL,Consortium,RingAlert,SIU,Snowflake p2

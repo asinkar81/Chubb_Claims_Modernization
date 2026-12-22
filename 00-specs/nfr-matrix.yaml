@@ -184,7 +184,7 @@ nfrs:
       - "Tiered 10-year retention: Hot operational DB (0-2 yrs) -> Cool/Parquet Lakehouse (2-5 yrs) -> Azure Blob Archive with time-based WORM immutability lock (5-10+ yrs)"
       - "Operationalized Crypto-Shredding separating PII blocks (encrypted with per-subject DEK) from non-PII financial ledger & audit metadata so GDPR erasure preserves financial/audit immutability"
       - "Legal Hold flag override preventing DEK destruction or purge during active litigation/tail claims"
-    target_adrs: ["ADR-001", "ADR-004"]
+    target_adrs: ["ADR-001", "ADR-004", "ADR-005"]
     primary_deliverables: ["D3", "D5"]
     verification_method: "WORM policy verification, hash-chain integrity check, and simulated GDPR erasure + SOX ledger reconciliation audit"
 
@@ -210,7 +210,7 @@ nfrs:
       - "Bounded-TTL local DEK cache in authorized consumers + event-driven `SubjectErased` cache invalidation"
       - "Sensitive fields (national ID, medical narrative, bank IBAN/account, third-party injury details) stored as encrypted ciphertext blobs with deterministic blind indexes only where lookup is required"
       - "Zero plaintext PII in application logs, Kafka message keys/headers, or DLQs (tokenized `subject_id` / `claim_id` only)"
-    target_adrs: ["ADR-001", "ADR-004"]
+    target_adrs: ["ADR-001", "ADR-004", "ADR-005"]
     primary_deliverables: ["D2", "D3", "D5"]
     verification_method: "Automated payload inspection in CI/staging verifying ciphertext persistence, TLS 1.3 cipher suite scan, and Key Vault access audit"
 

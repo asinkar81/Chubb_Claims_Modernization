@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protectyou.insurance/schemas/fnol-submitted.v1.schema.json",
+  "title": "FNOLSubmitted Event Payload v1",
+  "description": "ACORD-aligned FNOL submission payload supporting staggered 24-72h evidence and bitemporal Date of Loss verification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "fnol_id",
+    "idempotency_key",
+    "market_id",
+    "line_of_business",
+    "policy_id",
+    "date_of_loss",
+    "submitted_at",
+    "loss_cause_code",
+    "claimant_subject_id",
+    "blind_indexes",
+    "encrypted_pii_blob",
+    "staggered_status"
+  ],
+  "properties": {
+    "fnol_id": { "type": "string", "format": "uuid" },
+    "idempotency_key": { "type": "string", "minLength": 16, "maxLength": 128 },
+    "market_id": { "type": "string", "enum": ["MKT-01", "MKT-02", "MKT-03", "MKT-04", "MKT-05", "MKT-06"] },
+    "line_of_business": { "type": "string", "enum": ["MOTOR", "PROPERTY"] },
+    "policy_id": { "type": "string", "minLength": 4 },
+    "date_of_loss": { "type": "string", "format": "date-time", "description": "Exact LossEvent.date_of_loss evaluated against PolicySnapshot valid_time." },
+    "submitted_at": { "type": "string", "format": "date-time" },
+    "cat_event_code": { "type": ["string", "null"] },
+    "loss_cause_code": { "type": "string" },
+    "claimant_subject_id": { "type": "string" },
+    "blind_indexes": {
+      "type": "object",
+      "required": ["vehicle_or_property_hmac", "contact_phone_hmac"],
+      "properties": {
+        "vehicle_or_property_hmac": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "contact_phone_hmac": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "payout_iban_hmac": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "encrypted_pii_blob": { "type": "string", "description": "Base64 AES-256-GCM encrypted claimant/narrative payload (DEK in pg-privacy-dek-registry)." },
+    "staggered_status": { "type": "string", "enum": ["INITIAL_PARTIAL", "SUPPLEMENTED", "COMPLETE"] }
+  }
+}

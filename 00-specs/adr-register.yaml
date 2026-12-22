@@ -46,7 +46,7 @@ adrs:
       read-your-own-writes, compensations) coordinate FNOL-to-settlement, and which primary runtime
       standardizes delivery?
     options_to_evaluate:
-      - "Right-Sized Domain (5 Bounded Contexts across 4 Squads, 10 permanent + 1 transitional = 11 deployable units) + Context-Aligned Multi-Repo (5 context repos + 1 contracts/GitOps repo) + Hybrid Saga + Standardized JVM/Spring Boot 3 (+ Python ML)"
+      - "Right-Sized Domain (5 Bounded Contexts across 4 Squads, 10 permanent + 1 transitional = 11 deployable units) + Context-Aligned Multi-Repo (5 context repos + 1 contracts/GitOps repo) + Hybrid Saga + Single-Stack JVM/Spring Boot 3 (+ ONNX Runtime Java JNI)"
       - "Micro-Domain / Fine-Grained Nano-Services (15+ independent services & 15+ repos across 4 squads)"
       - "Macro-Domain / Modular Monolith on AKS (single deployable unit + strict Monorepo)"
     impacted_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-03-Read-Latency-200ms", "NFR-05-Zero-Trust-Security"]
@@ -114,7 +114,7 @@ adrs:
     filename: "docs/D6_ADRs/ADR-005-realtime-fraud-scoring.md"
     title: "Real-Time Fraud Scoring Architecture (<= 300ms SLA) & Build-vs-SaaS Evaluation"
     priority: "P1-High"
-    status: "proposed"
+    status: "accepted"
     decision_question: >
       How should ProtectYou execute ML fraud scoring within <= 300ms on the adjudication path (NFR-06-Fraud-Latency-300ms)
       under 500 concurrent CAT bursts (NFR-02-Throughput-500-Concurrent), and should inference run in-house on Azure or invoke
@@ -123,7 +123,7 @@ adrs:
       - "In-Cluster AKS ML Inference (ONNX Runtime) + Deterministic Rules Overlay + Redis Enterprise Online Feature Store + Async Ring Detection (with optional async 3rd-party consortium enrichment)"
       - "Azure Machine Learning (AML) Managed Online Endpoints behind Private Link"
       - "Synchronous External 3rd-Party SaaS Fraud API on the FNOL Adjudication Path"
-    impacted_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-06-Fraud-Latency-300ms", "NFR-08-PII-Field-Encryption"]
+    impacted_nfrs: ["NFR-01-Availability-99.9", "NFR-02-Throughput-500-Concurrent", "NFR-06-Fraud-Latency-300ms", "NFR-07-Retention-10yr-Audit", "NFR-08-PII-Field-Encryption"]
     impacted_contexts: ["fraud-intelligence", "claims-adjudication", "claims-intake"]
     impacted_rubric_indicators: ["DAT-B4", "DAT-S4", "DAT-G2", "INT-B3", "INT-G5", "BIZ-S3"]
     human_challenge_focus: >
@@ -134,7 +134,7 @@ adrs:
     filename: "docs/D6_ADRs/ADR-006-strangler-fig-migration.md"
     title: "Strangler-Fig Migration, Pilot Scope & 6-Market 18-Month Rollout Strategy"
     priority: "P0-Critical"
-    status: "proposed"
+    status: "accepted"
     decision_question: >
       How should ProtectYou migrate ~850,000 claims/year off ClaimsCore within 18 months with zero
       big-bang cutover risk—specifically deciding between market-by-market waves vs. policy-tranche/canary
@@ -155,7 +155,7 @@ adrs:
     filename: "docs/D6_ADRs/ADR-007-aks-dr-topology.md"
     title: "Azure Compute (AKS vs. Serverless & Shared-Platform Tenancy), Hub-Spoke Network, Observability & NFR-04-DR-RTO4h-RPO1h DR"
     priority: "P0-Critical"
-    status: "proposed"
+    status: "accepted"
     decision_question: >
       Which Azure compute model (dedicated AKS vs. Shared Enterprise Multi-Tenant AKS vs. Hybrid AKS +
       Serverless Azure Functions/Container Apps vs. Full Serverless), zero-trust hub-spoke segmentation,

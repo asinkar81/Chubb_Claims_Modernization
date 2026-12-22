@@ -1,0 +1,190 @@
+openapi: 3.1.0
+info:
+  title: ProtectYou Claims Modernisation API
+  version: 1.0.0
+  description: >
+    APIM-governed north-south REST API for ProtectYou Insurance Claims across 6 regional markets (MKT-01..MKT-06).
+    Enforces Entra ID / External ID JWT validation, Idempotency-Key deduplication, NFR-03-Read-Latency-200ms <= 200ms P95 reads,
+    deprecation policy headers (Sunset / Deprecation per INT-G1), and persona-scoped RBAC (PER-01..PER-07).
+servers:
+  - url: https://api.protectyou.insurance/claims/v1
+    description: Production Azure Front Door + APIM Gateway (TLS 1.3)
+x-lifecycle-governance:
+  deprecation_policy: "Minimum 90-day notice on breaking minor/major transitions via Sunset + Deprecation HTTP headers; 28-day dual-publish event schemas."
+  apim_rate_limits:
+    PER-01-Claimant: "60 req/min/subject + 500 concurrent CAT burst pool"
+    PER-02-Intake-Agent: "300 req/min/agent"
+    PER-05-Repairer-Surveyor: "120 req/min/partner client_id"
+security:
+  - entraJwt: []
+paths:
+  /fnol:
+    post:
+      summary: Submit First Notice of Loss (FNOL) — NFR-01-Availability-99.9 / NFR-02-Throughput-500-Concurrent
+      operationId: submitFnol
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 16
+        - name: X-Market-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            enum: [MKT-01, MKT-02, MKT-03, MKT-04, MKT-05, MKT-06]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FnolSubmissionRequest"
+      responses:
+        "202":
+          description: Accepted asynchronously into claims-intake Transactional Outbox (Read-Your-Own-Writes ETag returned).
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FnolAcceptedResponse"
+        "429":
+          description: APIM per-partner rate limit exceeded (Retry-After header set).
+  /fnol/{fnolId}:
+    patch:
+      summary: Supplement staggered FNOL attributes over 24-72h (FNOLSupplemented)
+      operationId: supplementFnol
+      parameters:
+        - name: fnolId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Staggered supplement persisted to claims_intake JSONB + Outbox.
+  /claims/{claimId}:
+    get:
+      summary: Retrieve unified CQRS Claim Summary (<=200ms P95 per NFR-03-Read-Latency-200ms)
+      operationId: getClaimSummary
+      parameters:
+        - name: claimId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Read from claims_adjudication claim_read_view or short-window primary fallback (ETag supported).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimReadSummary"
+  /policies/snapshots/{policyId}:
+    get:
+      summary: Verify Date-of-Loss Coverage against Bitemporal PolicySnapshot ODS (ADR-003)
+      operationId: getPolicySnapshotAtLossDate
+      parameters:
+        - name: policyId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: dateOfLoss
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: PolicySnapshot active at exact valid_time @> dateOfLoss (<25ms P95).
+        "404":
+          description: Triggers circuit-broken <=25 req/s ExpressRoute fallback (POLICY_NOT_FOUND_IN_SNAPSHOT).
+  /claims/{claimId}/documents:
+    post:
+      summary: Upload claim photo/police evidence directly to Azure Blob WORM (DocumentAttached)
+      operationId: uploadClaimDocument
+      parameters:
+        - name: claimId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Stored in Blob WORM with SHA-256 checksum & DEK envelope tag.
+  /claims/{claimId}/adjudication/decisions:
+    post:
+      summary: Record Licensed Adjuster Coverage Denial or Above-Cap Reserve (PER-03-Claims-Adjuster)
+      operationId: recordAdjusterDecision
+      parameters:
+        - name: claimId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdjusterDecisionRequest"
+      responses:
+        "202":
+          description: Appended to SHA-256 hash-chained claim_event_stream with authenticated human actor_id.
+components:
+  securitySchemes:
+    entraJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    FnolSubmissionRequest:
+      type: object
+      required: [policyId, lineOfBusiness, dateOfLoss, lossCauseCode]
+      properties:
+        policyId: { type: string }
+        lineOfBusiness: { type: string, enum: [MOTOR, PROPERTY] }
+        dateOfLoss: { type: string, format: date-time }
+        lossCauseCode: { type: string }
+        catEventCode: { type: ["string", "null"] }
+        partialPayload: { type: object }
+    FnolAcceptedResponse:
+      type: object
+      required: [fnolId, status, coverageVerificationStatus]
+      properties:
+        fnolId: { type: string, format: uuid }
+        status: { type: string, enum: [ACCEPTED, COVERAGE_VERIFICATION_PENDING] }
+        coverageVerificationStatus: { type: string }
+    ClaimReadSummary:
+      type: object
+      required: [claimId, marketId, status, stpTier, policyDateOfLossValid, indemnityReserveMinor, alaeReserveMinor]
+      properties:
+        claimId: { type: string }
+        marketId: { type: string }
+        status: { type: string }
+        stpTier: { type: string, enum: [STP_80, ASSISTED_15, COMPLEX_5] }
+        policyDateOfLossValid: { type: boolean }
+        fraudScore: { type: integer }
+        fraudReasonCodes: { type: array, items: { type: string } }
+        indemnityReserveMinor: { type: integer }
+        alaeReserveMinor: { type: integer }
+    AdjusterDecisionRequest:
+      type: object
+      required: [decisionType, rationaleCode]
+      properties:
+        decisionType: { type: string, enum: [COVERAGE_DENIED, RESERVE_APPROVED, CLAIM_SETTLED, CLAIM_REOPENED] }
+        rationaleCode: { type: string }
+        indemnityAmountMinor: { type: integer }
+        alaeAmountMinor: { type: integer }

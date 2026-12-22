@@ -1,0 +1,44 @@
+%%{init: {"theme": "base", "themeVariables": {"edgeLabelBackground": "#FFFFFF", "lineColor": "#475569", "fontSize": "14px"}}}%%
+%% Claims Journey Implementation Blueprint: JRN-03, JRN-04, JRN-05 & JRN-06
+%% Pairs with sequence-stp-claim.png (JRN-01 STP & JRN-02 CAT Surge).
+flowchart TB
+    subgraph J3["JRN-03-Adjuster-Adjudication (~15% Assisted / ~5% Complex)"]
+        direction LR
+        P3["PER-03-Claims-Adjuster<br/>(Entra ID + Monetary Caps)"] -->|"<= 200ms P95 GET<br/>APIM -> Istio mTLS"| CQRS["claims-query-projection-service<br/>(pg-claims-adjudication claim_read_view + Redis)"]
+        P3 -->|"CoverageDenied / Above-Cap Reserve<br/>(Mandatory Human actor_id)"| ADJ["claims-adjudication-command-service<br/>(Saga State + SHA-256 AuditEventStream)"]
+        ADJ -->|"Kafka: claims.adjudication.lifecycle.v1<br/>Transactional Outbox"| LED3["claims-ledger-service (CP ACID)<br/>ReserveAdjusted / INDEMNITY / ALAE"]
+    end
+
+    subgraph J4["JRN-04-Fraud-Escalation-SIU (Sync <= 300ms + Async Ring Graph)"]
+        direction LR
+        FSYNC["fraud-scoring-service (Java 21 + ORT JNI)<br/>Path 1 Tabular <= 300ms (280ms CB)"] -->|"HIGH Score -> Hold STP<br/>Kafka: claims.fraud.alerts.v1"| SIU["PER-04-SIU-Investigator<br/>(Entra PIM Workbench + legal_hold_flag)"]
+        FASYNC["fraud-feature-stream-processor + GPU DL<br/>Path 2 CNN/NLP + Blind-Index Ring Graph"] -->|"FraudRingAlertRaised<br/>(15-60m Cool-Down Window)"| SIU
+        SIU -->|"Hold or Clear Back to Queue"| ADJ4["claims-adjudication-command-service<br/>& claims-ledger (Payout Freeze)"]
+    end
+
+    subgraph J5["JRN-05-Litigation-Recovery (Tail Reopen & Salvage/Subrogation)"]
+        direction LR
+        P6["PER-06-Legal-Recovery-Partner &<br/>PER-05-Repairer-Surveyor"] -->|"APIM mTLS / Transitional Blob SFTP<br/>OpenPGP -> Defender -> Event Grid"| PGW["partner-gateway-acl-service<br/>(claims.partner.events.v1 -> LegalNoticeReceived)"]
+        PGW -->|"Triggers ClaimReopened + legal_hold_flag"| ADJ5["claims-adjudication-command-service<br/>Reopens Closed Claim Aggregate"]
+        PGW -->|"Routes Counsel ALAE vs Award vs Recoveries"| LED5["claims-ledger-service (pg-claims-ledger)<br/>ALAE | INDEMNITY | SALVAGE / SUBROGATION_RECOVERY"]
+    end
+
+    subgraph J6["JRN-06-GDPR-Erasure-Retention (NFR-08 vs NFR-07 10-Yr WORM)"]
+        direction LR
+        CHUB["AS-IS Enterprise Consent Hub<br/>(PER-01-Claimant DSAR)"] -->|"Kafka: claims.privacy.erasure.v1<br/>SubjectErasureRequested"| DPO["PER-07-Finance-Compliance-Regulator (DPO)<br/>Verifies legal_hold_flag = false"]
+        DPO -->|"Destroy (subject_id, claim_id) DEK<br/>Wrapped by 1-6 HSM KEKs"| DEK["pg-privacy-dek-registry<br/>(Isolated SoD DB -> Emits SubjectErased)"]
+        DEK -->|"Evicts Redis TTL + Renders PII Unreadable"| KEEP["Preserved 10-Yr Non-PII Stores:<br/>pg-claims-ledger + Blob WORM + Hash Chain"]
+    end
+
+    J3 ~~~ J4
+    J4 ~~~ J5
+    J5 ~~~ J6
+
+    classDef actor fill:#fef9c3,stroke:#a16207,stroke-width:1.5px,color:#111827
+    classDef svc fill:#ecfdf5,stroke:#047857,stroke-width:1.5px,color:#111827
+    classDef store fill:#eff6ff,stroke:#1d4ed8,stroke-width:1.5px,color:#111827
+    classDef priv fill:#fae8ff,stroke:#86198f,stroke-width:1.5px,color:#111827
+    class P3,SIU,P6,CHUB,DPO actor
+    class CQRS,ADJ,FSYNC,FASYNC,ADJ4,PGW,ADJ5 svc
+    class LED3,LED5,KEEP store
+    class DEK priv

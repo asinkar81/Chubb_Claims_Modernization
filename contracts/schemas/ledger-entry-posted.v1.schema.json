@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protectyou.insurance/schemas/ledger-entry-posted.v1.schema.json",
+  "title": "Claims Double-Entry Financial Ledger Event v1",
+  "description": "Immutable append-only P&C ledger transaction strictly separating INDEMNITY, ALAE, ULAE_ALLOCATION, DEDUCTIBLE, recoveries, and PAYMENT_VOIDED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ledger_entry_id",
+    "ledger_id",
+    "claim_id",
+    "market_id",
+    "transaction_type",
+    "currency",
+    "amount_minor_units",
+    "debit_account",
+    "credit_account",
+    "actor_id",
+    "idempotency_key",
+    "posted_at"
+  ],
+  "properties": {
+    "ledger_entry_id": { "type": "string", "format": "uuid" },
+    "ledger_id": { "type": "string", "format": "uuid" },
+    "claim_id": { "type": "string" },
+    "market_id": { "type": "string", "enum": ["MKT-01", "MKT-02", "MKT-03", "MKT-04", "MKT-05", "MKT-06"] },
+    "transaction_type": {
+      "type": "string",
+      "enum": [
+        "RESERVE_SET",
+        "RESERVE_ADJUSTED",
+        "INDEMNITY",
+        "ALAE",
+        "ULAE_ALLOCATION",
+        "DEDUCTIBLE",
+        "SALVAGE_RECOVERY",
+        "SUBROGATION_RECOVERY",
+        "PAYMENT_VOIDED"
+      ]
+    },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "amount_minor_units": { "type": "integer", "minimum": 1 },
+    "debit_account": { "type": "string" },
+    "credit_account": { "type": "string" },
+    "actor_id": { "type": "string", "description": "Human adjuster actor_id for above-STP reserves/maker-checker payouts or SYSTEM_STP within authority cap." },
+    "compensates_entry_id": { "type": ["string", "null"], "format": "uuid" },
+    "idempotency_key": { "type": "string", "minLength": 16 },
+    "posted_at": { "type": "string", "format": "date-time" }
+  }
+}

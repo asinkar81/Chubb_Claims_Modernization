@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protectyou.insurance/schemas/claim-event-envelope.v1.schema.json",
+  "title": "ProtectYou Canonical Claim Event Envelope v1",
+  "description": "Zero-plaintext-PII CloudEvents-aligned Kafka envelope for all claims.* topics (ADR-001, NFR-07-Retention-10yr-Audit, NFR-08-PII-Field-Encryption).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "market_id",
+    "claim_id",
+    "subject_id",
+    "actor_id",
+    "actor_role",
+    "correlation_id",
+    "traceparent",
+    "origin_system",
+    "event_version",
+    "raw_payload_hash",
+    "payload_ciphertext"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "type": "string", "minLength": 3 },
+    "schema_version": { "type": "string", "pattern": "^v[0-9]+\\.[0-9]+$" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "market_id": { "type": "string", "enum": ["MKT-01", "MKT-02", "MKT-03", "MKT-04", "MKT-05", "MKT-06"] },
+    "claim_id": { "type": "string", "minLength": 6 },
+    "fnol_id": { "type": "string" },
+    "subject_id": { "type": "string", "description": "Tokenized non-PII party reference mapped to pg-privacy-dek-registry." },
+    "actor_id": { "type": "string", "description": "Authenticated human adjuster/SIU token or service workload principal." },
+    "actor_role": {
+      "type": "string",
+      "enum": [
+        "PER-01-Claimant",
+        "PER-02-Intake-Agent",
+        "PER-03-Claims-Adjuster",
+        "PER-04-SIU-Investigator",
+        "PER-05-Repairer-Surveyor",
+        "PER-06-Legal-Recovery-Partner",
+        "PER-07-Finance-Compliance-Regulator",
+        "SYSTEM_WORKLOAD"
+      ]
+    },
+    "correlation_id": { "type": "string", "format": "uuid" },
+    "traceparent": { "type": "string", "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$" },
+    "origin_system": { "type": "string", "enum": ["MODERN_CLAIMS", "CLAIMSCORE_LEGACY", "POLICYMASTER_IIDR", "PARTNER_ACL", "CONSENT_HUB"] },
+    "event_version": { "type": "integer", "minimum": 1 },
+    "raw_payload_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "SHA-256 hex digest of raw inbound ACL payload for JRN-05 non-repudiation." },
+    "dek_key_ref": { "type": "string", "description": "Composite (subject_id, claim_id) DEK reference inside pg-privacy-dek-registry." },
+    "payload_ciphertext": { "type": "object", "description": "AES-256-GCM encrypted PII block + non-PII domain attributes." }
+  }
+}

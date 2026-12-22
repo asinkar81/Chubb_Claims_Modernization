@@ -1,0 +1,42 @@
+%% STRIDE Threat Model Data Flow Diagram (DFD) — SEC-S4 & SEC-G4
+%% Highlights Trust Boundaries (TB-1..TB-5) across Claims Submission, Fraud Scoring, Crypto-Shredding, and Payouts.
+flowchart LR
+    P1(["External Actor<br/>PER-01 / PER-05 / PER-06"])
+    P2(["Internal Staff<br/>PER-02 / PER-03 / PER-04 / PER-07"])
+
+    subgraph TB2["Trust Boundary TB-2: Azure WAF & APIM Edge"]
+        WAF["Front Door WAF + APIM<br/>[S1: JWT/OAuth2 | D1: Rate Limit 500 CAT]"]
+    end
+
+    subgraph TB3["Trust Boundary TB-3: AKS Istio STRICT mTLS Mesh (Workload Identities)"]
+        FNOL["fnol-intake-service<br/>[T1: Idempotency + HMAC Blind Index + PII Encrypt]"]
+        Adj["claims-adjudication<br/>[R1: SHA-256 Hash Chain + Human actor_id]"]
+        Ledger["claims-ledger + disbursement<br/>[E1: SOX Maker-Checker SoD + Zero UPDATE/DELETE]"]
+        Partner["partner-gateway-acl<br/>[I1: Market RLS & Partner Claim Scoping]"]
+    end
+
+    subgraph TB4["Trust Boundary TB-4: Private Endpoint Data, Event & Privacy Plane"]
+        Kafka["Shared Enterprise Kafka<br/>[I2: SASL_OAUTHBEARER + Zero Plaintext PII]"]
+        DBs[("5x PostgreSQL + Blob WORM<br/>[T2: CMK AES-256 + WORM Time-Lock + RLS]")]
+        DEK[("pg-privacy-dek-registry + HSM KEKs<br/>[E2: SoD Admin Split + Legal Hold Gate]")]
+        Sentinel["Microsoft Sentinel SIEM<br/>[Monitoring: Top-3 KQL Rules (SEC-G4)]"]
+    end
+
+    subgraph TB5["Trust Boundary TB-5: ExpressRoute / SFTP Legacy Boundary"]
+        Legacy["PolicyMaster / ClaimsCore / Legacy SFTP<br/>[I3: SSH-2 + OpenPGP File Encryption + Fail-Closed DLQ]"]
+    end
+
+    P1 -->|"TB-1: HTTPS TLS 1.3 (Spoofing/DoS Threat)"| WAF
+    P2 -->|"TB-1: Entra ID OIDC + PIM MFA"| WAF
+    WAF -->|"mTLS SPIFFE + Claims Claims"| FNOL & Adj & Partner
+    FNOL -->|"Tokenized subject_id + Ciphertext"| Kafka
+    FNOL -->|"ACID Outbox + Encrypted JSONB"| DBs
+    FNOL -.->|"DEK Wrap/Unwrap"| DEK
+    Kafka -->|"Zero-PII Envelopes"| Adj & Ledger
+    Adj -->|"Hash-Chained Audit"| DBs
+    Ledger -->|"CP Double-Entry + SoD"| DBs
+    Partner <-->|"ExpressRoute / SSH-2 OpenPGP"| Legacy
+    WAF & FNOL & Adj & Ledger & Kafka & DEK -.->|"Immutable Security Logs"| Sentinel
+
+    classDef tb fill:#fef2f2,stroke:#b91c1c,stroke-width:1.5px,color:#111827
+    class WAF,FNOL,Adj,Ledger,Partner,Kafka,DBs,DEK,Sentinel,Legacy tb
