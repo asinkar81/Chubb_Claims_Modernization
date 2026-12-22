@@ -22,6 +22,7 @@ from reportlab.platypus import (
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PKG_DIR = ROOT / "dist" / "CECI_Submission_Package"
+SUBMISSIONS_DIR = ROOT / "submissions"
 ZIP_PATH = ROOT / "dist" / "SINKAR_ASHUTOSH_SolutionArchitect_CECI_THA.zip"
 
 
@@ -242,6 +243,11 @@ def main():
     shutil.copy2(ROOT / "docs/D4_InfrastructureDesign/finops_model.xlsx", PKG_DIR / "D4_InfrastructureDesign/finops_model.xlsx")
     shutil.copy2(ROOT / "docs/D5_DataArchitecture/nfr_data_traceability.xlsx", PKG_DIR / "D5_DataArchitecture/nfr_data_traceability.xlsx")
     shutil.copy2(ROOT / "README.txt", PKG_DIR / "README.txt")
+
+    if SUBMISSIONS_DIR.exists():
+        shutil.rmtree(SUBMISSIONS_DIR)
+    shutil.copytree(PKG_DIR, SUBMISSIONS_DIR)
+    print(f"Synced submissions folder: {SUBMISSIONS_DIR.relative_to(ROOT)}/")
 
     if ZIP_PATH.exists():
         ZIP_PATH.unlink()
